@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | v0.1 in progress — M1 and M2 implemented |
-| **Owner** | [@jdurairaj](https://github.com/jdurairaj) |
+| **Owner** | Project maintainers |
 | **Last updated** | 2026-12-31 (M2 implemented: encryption, hybrid search, opt-in MCP) |
 | **License** | Apache-2.0 (open source) |
 | **Target release** | v0.1.0 — early Feb 2027 |
@@ -681,11 +681,11 @@ PersonalAI/
 
 | # | Decision | Options | Owner | Status |
 |---|---|---|---|---|
-| D1 | Data access | Spring Data JDBC vs jOOQ | @jdurairaj | Decided: Spring `JdbcClient` (M1) |
-| D2 | Default local chat model | Llama 3.1 8B vs Qwen 8B | @jdurairaj | Decided: `qwen3:8b` (configurable via `PERSONALAI_CHAT_MODEL`); revisit with the M6 eval set |
-| D3 | `forget` cascade | Delete the superseded chain vs keep it | @jdurairaj | Open |
-| D4 | Strict-mode default | Off (better search) vs on (more private) | @jdurairaj | Open |
-| D5 | Default agent name | Iyal vs another | @jdurairaj | Open |
-| D6 | Public brand name check | Keep "PersonalAI" vs rename before launch | @jdurairaj | Open |
-| D7 | Default privacy mode | Fully local vs MCP on by default | @jdurairaj | Decided: fully local; MCP opt-in (2026-12-31) |
-| D8 | When natural-language answers arrive | `/api/ask` in M3 vs M5 | @jdurairaj | Decided: M3, local Ollama chat model |
+| D1 | Data access | Spring Data JDBC vs jOOQ | Maintainers | Decided: Spring `JdbcClient` (M1) |
+| D2 | Default local chat model | Llama 3.1 8B vs Qwen 8B | Maintainers | Decided: `qwen3:8b` (configurable via `PERSONALAI_CHAT_MODEL`); revisit with the M6 eval set |
+| D3 | `forget` cascade | Delete the superseded chain vs keep it | Maintainers | Open |
+| D4 | Strict-mode default | Off (better search) vs on (more private) | Maintainers | Open |
+| D5 | Default agent name | Iyal vs another | Maintainers | Open |
+| D6 | Public brand name check | Keep "PersonalAI" vs rename before launch | Maintainers | Open |
+| D7 | Default privacy mode | Fully local vs MCP on by default | Maintainers | Decided: fully local; MCP opt-in (2026-12-31) |
+| D8 | When natural-language answers arrive | `/api/ask` in M3 vs M5 | Maintainers | Decided: M3, local Ollama chat model |
