@@ -11,7 +11,7 @@
         <relativePath/>
     </parent>
 
-    <groupId>io.github.jdurairaj.personalai</groupId>
+    <groupId>io.personalai</groupId>
     <artifactId>personalai-parent</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
@@ -52,12 +52,12 @@
                 <scope>import</scope>
             </dependency>
             <dependency>
-                <groupId>io.github.jdurairaj.personalai</groupId>
+                <groupId>io.personalai</groupId>
                 <artifactId>core</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>io.github.jdurairaj.personalai</groupId>
+                <groupId>io.personalai</groupId>
                 <artifactId>security</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -72,12 +72,12 @@
                 <version>${bouncycastle.version}</version>
             </dependency>
             <dependency>
-                <groupId>io.github.jdurairaj.personalai</groupId>
+                <groupId>io.personalai</groupId>
                 <artifactId>storage</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>io.github.jdurairaj.personalai</groupId>
+                <groupId>io.personalai</groupId>
                 <artifactId>models</artifactId>
                 <version>${project.version}</version>
             </dependency>

@@ -241,7 +241,7 @@ Run the app against a local Postgres and Ollama:
 | | `api.config` | `PersonalAiProperties` (`personalai.*`), bean wiring and the startup privacy notice |
 | | `api.mcp` | MCP tools (`remember`, `recall`, `list`), loaded only when MCP is enabled |
 
-`core` has no framework dependencies, and `security` depends only on `core`, Tink and Bouncy Castle. All packages are under `io.github.jdurairaj.personalai`.
+`core` has no framework dependencies, and `security` depends only on `core`, Tink and Bouncy Castle. All packages are under `io.personalai`.
 
 ## Stack
 Java 21 · Spring Boot 4.2 · Spring AI 2.1 (incl. MCP server) · PostgreSQL 16 + pgvector · Flyway · Ollama · Google Tink · Bouncy Castle · Testcontainers

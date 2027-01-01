@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>io.github.jdurairaj.personalai</groupId>
+        <groupId>io.personalai</groupId>
         <artifactId>personalai-parent</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
@@ -16,19 +16,19 @@
 
     <dependencies>
         <dependency>
-            <groupId>io.github.jdurairaj.personalai</groupId>
+            <groupId>io.personalai</groupId>
             <artifactId>core</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.github.jdurairaj.personalai</groupId>
+            <groupId>io.personalai</groupId>
             <artifactId>security</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.github.jdurairaj.personalai</groupId>
+            <groupId>io.personalai</groupId>
             <artifactId>storage</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.github.jdurairaj.personalai</groupId>
+            <groupId>io.personalai</groupId>
             <artifactId>models</artifactId>
         </dependency>
 
