@@ -10,6 +10,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -24,7 +25,8 @@ import org.testcontainers.utility.DockerImageName;
  *
  * <p>By default a {@code pgvector/pgvector:pg16} Testcontainer is started (needs Docker). To use an
  * existing database instead, set {@code PERSONALAI_TEST_DB_URL} (plus {@code _USER} / {@code _PASSWORD}).
- * The embedding model is replaced with {@link HashingEmbeddingModel}, so Ollama is not needed.
+ * The embedding model is replaced with {@link HashingEmbeddingModel} and the chat model with
+ * {@link ScriptedLanguageModel}, so Ollama is not needed.
  *
  * <p>Before each test all memories are deleted, the vault is reset and set up with
  * {@link #PASSPHRASE}, so tests start unlocked. Tests of the vault itself call {@link #resetVault()}.
@@ -57,6 +59,9 @@ public abstract class IntegrationTestBase {
     protected PersonalAiProperties props;
 
     @Autowired
+    protected ScriptedLanguageModel languageModel;
+
+    @Autowired
     private WebApplicationContext context;
 
     @LocalServerPort
@@ -87,6 +92,7 @@ public abstract class IntegrationTestBase {
     @BeforeEach
     void resetData() {
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        languageModel.reset();
         jdbc.sql("DELETE FROM memory_entities").update();
         jdbc.sql("DELETE FROM memories").update();
         jdbc.sql("DELETE FROM audit_log").update();
@@ -112,6 +118,13 @@ public abstract class IntegrationTestBase {
         @Bean
         EmbeddingModel embeddingModel() {
             return new HashingEmbeddingModel(DIMENSIONS);
+        }
+
+        /** Primary, so it wins over the "not configured" model the app creates when chat is off. */
+        @Bean
+        @Primary
+        ScriptedLanguageModel scriptedLanguageModel() {
+            return new ScriptedLanguageModel();
         }
     }
 }

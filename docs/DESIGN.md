@@ -682,7 +682,7 @@ PersonalAI/
 | # | Decision | Options | Owner | Status |
 |---|---|---|---|---|
 | D1 | Data access | Spring Data JDBC vs jOOQ | @jdurairaj | Decided: Spring `JdbcClient` (M1) |
-| D2 | Default local chat model | Llama 3.1 8B vs Qwen 8B | @jdurairaj | Open (decide by running the eval set) |
+| D2 | Default local chat model | Llama 3.1 8B vs Qwen 8B | @jdurairaj | Decided: `qwen3:8b` (configurable via `PERSONALAI_CHAT_MODEL`); revisit with the M6 eval set |
 | D3 | `forget` cascade | Delete the superseded chain vs keep it | @jdurairaj | Open |
 | D4 | Strict-mode default | Off (better search) vs on (more private) | @jdurairaj | Open |
 | D5 | Default agent name | Iyal vs another | @jdurairaj | Open |
