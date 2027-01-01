@@ -90,6 +90,10 @@ curl 'localhost:8080/api/recall?q=where%20does%20Sam%20go%20to%20school&k=3'
 # Ask in plain English; the local model answers from your memories only and cites them
 curl 'localhost:8080/api/ask?q=where%20does%20Sam%20go%20to%20school'
 
+# Find the facts in a pasted chat (preview; nothing is saved)
+curl -X POST localhost:8080/api/extract -H 'Content-Type: application/json' \
+  -d '{"text": "We moved to Hillcrest last month. Sam started violin on Tuesdays. What should I cook?"}'
+
 # Who am I talking to?
 curl localhost:8080/api/agent
 ```
@@ -145,6 +149,7 @@ Any MCP client that supports streamable HTTP can connect to `http://localhost:80
 | `GET` | `/api/recall` | `q` (required), `k` (1–50, default 8) | Best matches first. `score` is hybrid relevance from 0 to 1 (vector + keyword + recency) and sets the order; `similarity` is raw cosine similarity |
 | `GET` | `/api/memories` | `type`?, `tag`?, `limit` (1–50, default 20) | Newest memories first |
 | `GET` | `/api/ask` | `q` (required), `k` (1–20, default 5) | An answer written by the local chat model from your memories only, citing them as `[1]`, plus the cited `sources`. "I don't know that yet." when nothing matches |
+| `POST` | `/api/extract` | `{"text"}` (up to 20,000 chars), e.g. a pasted chat | Durable facts found by the local model: `[{"text", "type", "confidence"}]`. **Preview only, nothing is stored** |
 | `GET` | `/api/vault` | — | `NOT_INITIALIZED`, `LOCKED` or `UNLOCKED`, plus the idle timeout |
 | `POST` | `/api/vault/setup` | `{"passphrase"}` (12+ chars) | `201`; encrypts any memories stored before encryption existed |
 | `POST` | `/api/vault/unlock` | `{"passphrase"}` | `200`, or `401` for a wrong passphrase |
@@ -152,7 +157,7 @@ Any MCP client that supports streamable HTTP can connect to `http://localhost:80
 | `GET` | `/api/agent` | — | Agent name, wake words, persona, greeting |
 | `GET` | `/actuator/health` | — | Health |
 
-Errors use RFC 9457 problem JSON: `400` invalid input, `401` wrong passphrase, `409` vault not set up (or already set up), `423` vault locked, `503` model provider unreachable.
+Errors use RFC 9457 problem JSON: `400` invalid input, `401` wrong passphrase, `409` vault not set up (or already set up), `423` vault locked, `502` the model's output was unusable twice, `503` model provider unreachable.
 
 ## Configuration
 
@@ -167,6 +172,7 @@ Errors use RFC 9457 problem JSON: `400` invalid input, `401` wrong passphrase, `
 | `PERSONALAI_EMBEDDING_MODEL` | `nomic-embed-text` | Embedding model |
 | `PERSONALAI_CHAT_MODEL` | `qwen3:8b` | Local chat model for `/api/ask` (any Ollama chat model; `qwen3:4b` is lighter) |
 | `PERSONALAI_CHAT_PROVIDER` | `ollama` | `none` turns answers off (`/api/ask` returns `503`) |
+| `PERSONALAI_TIME_ZONE` | `UTC` | Your time zone (e.g. `America/Los_Angeles`). Extraction turns "last month" into a real date, so this decides what "today" is |
 | `OLLAMA_KEEP_ALIVE` | `30m` | How long Ollama keeps models loaded. The first question after a load takes 10–30 s; later ones are faster |
 | `PERSONALAI_EMBEDDING_DIMENSIONS` | `768` | Must match the model. Fixed when the database is first created |
 | `PERSONALAI_SECURITY_MODE` | `standard` | `strict` skips the plaintext full-text index |
@@ -199,8 +205,8 @@ Run the app against a local Postgres and Ollama:
 | Module | Package | Contents |
 |---|---|---|
 | `core` | `core.model` | Domain model: `Memory`, `MemoryType`, `MemoryStatus`, `RecalledMemory`, `VaultStatus` |
-| | `core.service` | `MemoryService` (remember, recall, list), `AskService` (answers with citations), `VaultService`, `HybridRanker` |
-| | `core.port` | Interfaces the core depends on: `MemoryRepository`, `UserKeyRepository`, `Embedder`, `LanguageModel`, `ContentCipher`, `KeyVault` |
+| | `core.service` | `MemoryService` (remember, recall, list), `AskService` (answers with citations), `ExtractionService` (facts from text), `VaultService`, `HybridRanker` |
+| | `core.port` | Interfaces the core depends on: `MemoryRepository`, `UserKeyRepository`, `Embedder`, `LanguageModel`, `FactExtractor`, `ContentCipher`, `KeyVault` |
 | | `core.exception` | Vault errors: locked, not set up, already set up, wrong passphrase |
 | `security` | `security` | `TinkKeyVault` (AES-256-GCM via Tink) and `Argon2Kdf` (Bouncy Castle) |
 | `storage` | `storage` | Postgres + pgvector repositories for memories and keys; Flyway migrations in `db/migration` |

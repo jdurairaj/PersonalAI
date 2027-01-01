@@ -1,5 +1,6 @@
 package io.github.jdurairaj.personalai.api.web;
 
+import io.github.jdurairaj.personalai.core.exception.InvalidModelOutputException;
 import io.github.jdurairaj.personalai.core.exception.InvalidPassphraseException;
 import io.github.jdurairaj.personalai.core.exception.ModelUnavailableException;
 import io.github.jdurairaj.personalai.core.exception.VaultAlreadyInitializedException;
@@ -7,6 +8,7 @@ import io.github.jdurairaj.personalai.core.exception.VaultLockedException;
 import io.github.jdurairaj.personalai.core.exception.VaultNotInitializedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.retry.NonTransientAiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -50,10 +52,26 @@ public class ApiExceptionHandler {
     }
 
     /** The model provider (Ollama by default) could not be reached. */
+    @ExceptionHandler(InvalidModelOutputException.class)
+    ProblemDetail invalidModelOutput(InvalidModelOutputException e) {
+        log.warn("Model returned unusable output twice: {}", e.getMessage());
+        return problem(HttpStatus.BAD_GATEWAY, "Model output invalid",
+                "The model didn't return usable facts. Try again, or try a different model.");
+    }
+
     @ExceptionHandler(ModelUnavailableException.class)
     ProblemDetail chatUnavailable(ModelUnavailableException e) {
         log.warn("Chat model unavailable: {}", e.getMessage());
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "Model provider unavailable", e.getMessage());
+    }
+
+    /** Ollama answered with an error, e.g. the model isn't downloaded. Retrying won't help. */
+    @ExceptionHandler(NonTransientAiException.class)
+    ProblemDetail modelError(NonTransientAiException e) {
+        log.warn("Model provider error: {}", e.getMessage());
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Model provider unavailable",
+                "The model provider returned an error: " + e.getMessage()
+                        + ". Check PERSONALAI_CHAT_MODEL and that the model is pulled in Ollama.");
     }
 
     @ExceptionHandler(ResourceAccessException.class)

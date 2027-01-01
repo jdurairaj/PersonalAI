@@ -54,6 +54,7 @@ management:
         include: health,info
 
 personalai:
+  time-zone: ${PERSONALAI_TIME_ZONE:UTC}   # e.g. America/Los_Angeles; sets "today" for dates in extracted facts
   local-user-id: 00000000-0000-0000-0000-000000000001
   agent:
     name: ${PERSONALAI_AGENT_NAME:Iyal}
