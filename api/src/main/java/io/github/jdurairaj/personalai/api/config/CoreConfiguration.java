@@ -1,0 +1,70 @@
+package io.github.jdurairaj.personalai.api.config;
+
+import io.github.jdurairaj.personalai.core.port.Embedder;
+import io.github.jdurairaj.personalai.core.port.MemoryRepository;
+import io.github.jdurairaj.personalai.core.port.UserKeyRepository;
+import io.github.jdurairaj.personalai.core.service.HybridRanker;
+import io.github.jdurairaj.personalai.core.service.MemoryService;
+import io.github.jdurairaj.personalai.core.service.VaultService;
+import io.github.jdurairaj.personalai.models.SpringAiEmbedder;
+import io.github.jdurairaj.personalai.security.Argon2Kdf;
+import io.github.jdurairaj.personalai.security.TinkKeyVault;
+import io.github.jdurairaj.personalai.storage.JdbcMemoryRepository;
+import io.github.jdurairaj.personalai.storage.JdbcUserKeyRepository;
+import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import java.time.Clock;
+
+/** Wires the framework-free core to its Spring adapters. */
+@Configuration(proxyBeanMethods = false)
+public class CoreConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    Clock clock() {
+        return Clock.systemUTC();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    Embedder embedder(EmbeddingModel embeddingModel, PersonalAiProperties props) {
+        return new SpringAiEmbedder(embeddingModel, props.embedding().dimensions());
+    }
+
+    @Bean
+    MemoryRepository memoryRepository(JdbcClient jdbcClient, PersonalAiProperties props) {
+        boolean indexPlaintext = props.security().mode() == PersonalAiProperties.SecurityMode.STANDARD;
+        return new JdbcMemoryRepository(jdbcClient, indexPlaintext);
+    }
+
+    @Bean
+    UserKeyRepository userKeyRepository(JdbcClient jdbcClient) {
+        return new JdbcUserKeyRepository(jdbcClient);
+    }
+
+    /** Both the key vault (unlock/lock) and the content cipher (encrypt/decrypt). */
+    @Bean
+    TinkKeyVault keyVault(UserKeyRepository keys, PersonalAiProperties props, Clock clock) {
+        PersonalAiProperties.Kdf kdf = props.security().kdf();
+        return new TinkKeyVault(keys, new Argon2Kdf(kdf.memoryKb(), kdf.iterations(), kdf.parallelism()),
+                props.security().idleTimeout(), clock);
+    }
+
+    @Bean
+    MemoryService memoryService(MemoryRepository repository, Embedder embedder, TinkKeyVault vault,
+                                PersonalAiProperties props, Clock clock) {
+        PersonalAiProperties.Memory m = props.memory();
+        HybridRanker ranker = new HybridRanker(m.vectorWeight(), m.keywordWeight(), m.recencyWeight(),
+                m.recencyHalfLifeDays());
+        return new MemoryService(repository, embedder, vault, ranker, clock);
+    }
+
+    @Bean
+    VaultService vaultService(TinkKeyVault vault, MemoryRepository repository) {
+        return new VaultService(vault, vault, repository);
+    }
+}

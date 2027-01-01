@@ -1,0 +1,71 @@
+package io.github.jdurairaj.personalai.api.web;
+
+import io.github.jdurairaj.personalai.core.exception.InvalidPassphraseException;
+import io.github.jdurairaj.personalai.core.exception.VaultAlreadyInitializedException;
+import io.github.jdurairaj.personalai.core.exception.VaultLockedException;
+import io.github.jdurairaj.personalai.core.exception.VaultNotInitializedException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.ResourceAccessException;
+
+/** Maps domain and infrastructure errors to RFC 9457 problem responses. */
+@RestControllerAdvice
+public class ApiExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ProblemDetail badRequest(IllegalArgumentException e) {
+        return problem(HttpStatus.BAD_REQUEST, "Invalid request", e.getMessage());
+    }
+
+    /** 423: the store exists but the key is not in memory. */
+    @ExceptionHandler(VaultLockedException.class)
+    ProblemDetail locked(VaultLockedException e) {
+        return problem(HttpStatus.LOCKED, "Vault locked",
+                e.getMessage() + " POST /api/vault/unlock {\"passphrase\": \"...\"}");
+    }
+
+    /** 409: no passphrase has been set yet, so nothing can be encrypted. */
+    @ExceptionHandler(VaultNotInitializedException.class)
+    ProblemDetail notInitialized(VaultNotInitializedException e) {
+        return problem(HttpStatus.CONFLICT, "Vault not set up",
+                e.getMessage() + " POST /api/vault/setup {\"passphrase\": \"at least 12 characters\"}");
+    }
+
+    @ExceptionHandler(VaultAlreadyInitializedException.class)
+    ProblemDetail alreadyInitialized(VaultAlreadyInitializedException e) {
+        return problem(HttpStatus.CONFLICT, "Vault already set up", e.getMessage() + " Use /api/vault/unlock.");
+    }
+
+    @ExceptionHandler(InvalidPassphraseException.class)
+    ProblemDetail wrongPassphrase(InvalidPassphraseException e) {
+        log.warn("Vault unlock failed: wrong passphrase");
+        return problem(HttpStatus.UNAUTHORIZED, "Unlock failed", e.getMessage());
+    }
+
+    /** The model provider (Ollama by default) could not be reached. */
+    @ExceptionHandler(ResourceAccessException.class)
+    ProblemDetail modelUnavailable(ResourceAccessException e) {
+        log.warn("Model provider unreachable: {}", e.getMessage());
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Model provider unavailable",
+                "The embedding model is not reachable. Is Ollama running? Check OLLAMA_BASE_URL.");
+    }
+
+    /** Misconfiguration, e.g. embedding dimensions that don't match the database column. */
+    @ExceptionHandler(IllegalStateException.class)
+    ProblemDetail misconfigured(IllegalStateException e) {
+        log.error("Server error", e);
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Server error", e.getMessage());
+    }
+
+    private static ProblemDetail problem(HttpStatus status, String title, String detail) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, detail);
+        pd.setTitle(title);
+        return pd;
+    }
+}

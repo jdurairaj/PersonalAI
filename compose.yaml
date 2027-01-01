@@ -1,0 +1,56 @@
+# PersonalAI local stack: app + Postgres/pgvector + Ollama.
+#   docker compose up --build
+# Then: curl -X POST localhost:8080/api/memories -H 'Content-Type: application/json' -d '{"text":"..."}'
+# All ports bind to 127.0.0.1 only.
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: personalai
+      POSTGRES_USER: personalai
+      POSTGRES_PASSWORD: ${PERSONALAI_DB_PASSWORD:-personalai}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U personalai -d personalai"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      PERSONALAI_DB_URL: jdbc:postgresql://db:5432/personalai
+      PERSONALAI_DB_USER: personalai
+      PERSONALAI_DB_PASSWORD: ${PERSONALAI_DB_PASSWORD:-personalai}
+      OLLAMA_BASE_URL: http://ollama:11434
+      PERSONALAI_AGENT_NAME: ${PERSONALAI_AGENT_NAME:-Iyal}
+      PERSONALAI_EMBEDDING_MODEL: ${PERSONALAI_EMBEDDING_MODEL:-nomic-embed-text}
+      PERSONALAI_EMBEDDING_DIMENSIONS: ${PERSONALAI_EMBEDDING_DIMENSIONS:-768}
+      PERSONALAI_MCP_ENABLED: ${PERSONALAI_MCP_ENABLED:-false}   # opt-in; see README "Connect Claude Desktop"
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  pgdata: {}
+  ollama: {}

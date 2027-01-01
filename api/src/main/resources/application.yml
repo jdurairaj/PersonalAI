@@ -1,0 +1,71 @@
+spring:
+  application:
+    name: personalai
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${PERSONALAI_DB_URL:jdbc:postgresql://localhost:5432/personalai}
+    username: ${PERSONALAI_DB_USER:personalai}
+    password: ${PERSONALAI_DB_PASSWORD:personalai}
+  flyway:
+    locations: classpath:db/migration
+    placeholders:
+      embedding_dimensions: ${personalai.embedding.dimensions}
+  mvc:
+    problemdetails:
+      enabled: true
+  ai:
+    model:
+      embedding: ollama
+      chat: none            # chat arrives in M5
+      decision: none        # Spring AI decision model is not used
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      init:
+        pull-model-strategy: when_missing
+      embedding:
+        model: ${PERSONALAI_EMBEDDING_MODEL:nomic-embed-text}
+    mcp:
+      server:
+        enabled: ${personalai.mcp.enabled}   # opt-in; see personalai.mcp below
+        name: personalai
+        version: 0.1.0
+        type: SYNC
+        protocol: STREAMABLE
+        instructions: >-
+          Personal memory for the user, provided by their assistant ${personalai.agent.name}.
+          Use 'recall' before answering personal questions and 'remember' to save new facts.
+        streamable-http:
+          mcp-endpoint: /mcp
+
+server:
+  address: ${PERSONALAI_BIND_ADDRESS:127.0.0.1}
+  port: ${PERSONALAI_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+personalai:
+  local-user-id: 00000000-0000-0000-0000-000000000001
+  agent:
+    name: ${PERSONALAI_AGENT_NAME:Iyal}
+    wake-words: ${PERSONALAI_WAKE_WORDS:}
+    persona: ${PERSONALAI_AGENT_PERSONA:concise, warm, precise}
+    greeting: "Hi, I'm {name}. What should I remember?"
+  embedding:
+    dimensions: ${PERSONALAI_EMBEDDING_DIMENSIONS:768}
+  memory:
+    recall-top-k: 8
+  security:
+    mode: ${PERSONALAI_SECURITY_MODE:standard}
+    idle-timeout: ${PERSONALAI_IDLE_TIMEOUT:30m}   # vault locks itself after this long unused
+    kdf:                                           # Argon2id cost for new passphrases
+      memory-kb: 65536
+      iterations: 3
+      parallelism: 1
+  mcp:
+    enabled: ${PERSONALAI_MCP_ENABLED:false}       # opt-in convenience mode (docs/DESIGN.md §6.1)
