@@ -12,9 +12,9 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 | # | Milestone | Dates | Key deliverables | Status | Progress |
 |---|---|---|---|---|---|
 | M0 | Design and setup | Dec 31, 2026 | Design doc, plan, name, repo folder | ✅ Done | ██████████ 100% |
-| M1 | Foundation | Jan 2–3, 2027 | Spring Boot skeleton, Docker Compose, schema, embeddings, `remember` and `recall` (REST) | ✅ Done (merged, PR #1) | ██████████ 100% |
-| M2 | MCP and security | Jan 9–10 | Opt-in MCP server (off by default), Tink encryption, passphrase unlock, hybrid search | ✅ Done (branch `m2-mcp-security`) | ██████████ 100% |
-| M3 | Intelligence | Jan 16–17 | Fact extraction, dedupe, contradiction handling, review queue, `ingest`, local answers (`/api/ask`) | ⬜ Not started | ░░░░░░░░░░ 0% |
+| M1 | Foundation | Jan 2–3, 2027 | Spring Boot skeleton, Docker Compose, schema, embeddings, `remember` and `recall` (REST) | ✅ Done | ██████████ 100% |
+| M2 | MCP and security | Jan 9–10 | Opt-in MCP server (off by default), Tink encryption, passphrase unlock, hybrid search | ✅ Done | ██████████ 100% |
+| M3 | Intelligence | Jan 16–17 | Fact extraction, dedupe, contradiction handling, review queue, `ingest`, local answers (`/api/ask`) | 🟡 In progress | ░░░░░░░░░░ 0% |
 | M4 | CLI and governance | Jan 23–24 | Picocli CLI, `forget`, `export`, audit log, agent-name alias | ⬜ Not started | ░░░░░░░░░░ 0% |
 | M5 | Web UI, part 1 | Jan 30–31 | React app: Chat and Memories pages | ⬜ Not started | ░░░░░░░░░░ 0% |
 | M6 | Web UI part 2 and release | Feb 6–7 | Review, History and Settings pages; evals; docs; CI; v0.1.0 | ⬜ Not started | ░░░░░░░░░░ 0% |
@@ -63,8 +63,8 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 | 3.3 | Supersede logic (`valid_to`, `superseded_by`) and history query | "Moved to Hillcrest" supersedes the Lakeview address | ⬜ |
 | 3.4 | Review queue (`pending_review` below 0.70 confidence) | Low-confidence facts aren't active until approved | ⬜ |
 | 3.5 | MCP `ingest` tool plus `POST /api/ingest` | Pasted chat returns an added/merged/superseded summary | ⬜ |
-| 3.6 | Configurable extraction model (local or hosted; local by default) | Switching via env var works | ⬜ |
-| 3.7 | `GET /api/ask?q=`: recall, then the local Ollama chat model writes an answer from those memories only, with citations | "Where does Sam go to school?" → "Sam goes to Maple Grove Middle School [memory id]"; nothing leaves the machine | ⬜ |
+| 3.6 | Configurable extraction model (local or hosted; local by default) | Switching via env var works | 🟡 Branch `m3-ask` |
+| 3.7 | `GET /api/ask?q=`: recall, then the local Ollama chat model writes an answer from those memories only, with citations | "Where does Sam go to school?" → "Sam goes to Maple Grove Middle School [memory id]"; nothing leaves the machine | 🟡 Branch `m3-ask` |
 
 ### M4 — CLI and governance (Weekend 4: Jan 23–24)
 | # | Task | Done when | Status |
@@ -123,6 +123,7 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 
 | Date | Change |
 |---|---|
+| 2026-12-31 | M3 started: default chat model `qwen3:8b` (D2), `/api/ask` on branch `m3-ask`. Repo history reset to one clean commit before going public |
 | 2026-12-31 | M2 implemented on branch `m2-mcp-security`: new `security` module (Tink AES-256-GCM, Argon2id), vault setup/unlock/lock with 30-min idle lock and migration of plaintext rows, hybrid search (RRF + recency tie-break), `GET /api/memories`, opt-in MCP tools. Packages: `core.exception`, `VaultStatus` in `core.model`, `KeyVault` in `core.port`. Fixed KDF parameter parsing after jsonb reordered keys |
 | 2026-12-31 | M1 merged (PR #1). Decided: fully local by default, MCP opt-in (`personalai.mcp.enabled=false`). Moved `/api/ask` (local answers) from M5 into M3 |
 | 2026-12-31 | M1 implemented on branch `m1-foundation`: 15 tests passing (6 core, 2 storage, 7 API against Postgres + pgvector). Stack pinned to Spring Boot 4.2.1 + Spring AI 2.1.1. Compose file moved to repo root for one-command start |

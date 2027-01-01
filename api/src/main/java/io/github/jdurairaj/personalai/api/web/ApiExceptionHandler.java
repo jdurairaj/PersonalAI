@@ -1,6 +1,7 @@
 package io.github.jdurairaj.personalai.api.web;
 
 import io.github.jdurairaj.personalai.core.exception.InvalidPassphraseException;
+import io.github.jdurairaj.personalai.core.exception.ModelUnavailableException;
 import io.github.jdurairaj.personalai.core.exception.VaultAlreadyInitializedException;
 import io.github.jdurairaj.personalai.core.exception.VaultLockedException;
 import io.github.jdurairaj.personalai.core.exception.VaultNotInitializedException;
@@ -49,6 +50,12 @@ public class ApiExceptionHandler {
     }
 
     /** The model provider (Ollama by default) could not be reached. */
+    @ExceptionHandler(ModelUnavailableException.class)
+    ProblemDetail chatUnavailable(ModelUnavailableException e) {
+        log.warn("Chat model unavailable: {}", e.getMessage());
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Model provider unavailable", e.getMessage());
+    }
+
     @ExceptionHandler(ResourceAccessException.class)
     ProblemDetail modelUnavailable(ResourceAccessException e) {
         log.warn("Model provider unreachable: {}", e.getMessage());

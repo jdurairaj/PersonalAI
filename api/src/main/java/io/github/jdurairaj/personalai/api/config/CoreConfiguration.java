@@ -1,17 +1,23 @@
 package io.github.jdurairaj.personalai.api.config;
 
+import io.github.jdurairaj.personalai.core.exception.ModelUnavailableException;
 import io.github.jdurairaj.personalai.core.port.Embedder;
+import io.github.jdurairaj.personalai.core.port.LanguageModel;
 import io.github.jdurairaj.personalai.core.port.MemoryRepository;
 import io.github.jdurairaj.personalai.core.port.UserKeyRepository;
+import io.github.jdurairaj.personalai.core.service.AskService;
 import io.github.jdurairaj.personalai.core.service.HybridRanker;
 import io.github.jdurairaj.personalai.core.service.MemoryService;
 import io.github.jdurairaj.personalai.core.service.VaultService;
 import io.github.jdurairaj.personalai.models.SpringAiEmbedder;
+import io.github.jdurairaj.personalai.models.SpringAiLanguageModel;
 import io.github.jdurairaj.personalai.security.Argon2Kdf;
 import io.github.jdurairaj.personalai.security.TinkKeyVault;
 import io.github.jdurairaj.personalai.storage.JdbcMemoryRepository;
 import io.github.jdurairaj.personalai.storage.JdbcUserKeyRepository;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,6 +39,20 @@ public class CoreConfiguration {
     @ConditionalOnMissingBean
     Embedder embedder(EmbeddingModel embeddingModel, PersonalAiProperties props) {
         return new SpringAiEmbedder(embeddingModel, props.embedding().dimensions());
+    }
+
+    /** The configured chat model, or one that reports "not configured" when chat is turned off. */
+    @Bean
+    @ConditionalOnMissingBean
+    LanguageModel languageModel(ObjectProvider<ChatModel> chatModel) {
+        ChatModel model = chatModel.getIfAvailable();
+        if (model == null) {
+            return (system, user) -> {
+                throw new ModelUnavailableException(
+                        "No chat model is configured. Set spring.ai.model.chat=ollama and PERSONALAI_CHAT_MODEL.");
+            };
+        }
+        return new SpringAiLanguageModel(model);
     }
 
     @Bean
@@ -61,6 +81,11 @@ public class CoreConfiguration {
         HybridRanker ranker = new HybridRanker(m.vectorWeight(), m.keywordWeight(), m.recencyWeight(),
                 m.recencyHalfLifeDays());
         return new MemoryService(repository, embedder, vault, ranker, clock);
+    }
+
+    @Bean
+    AskService askService(MemoryService memories, LanguageModel model, PersonalAiProperties props) {
+        return new AskService(memories, model, props.agent().name(), props.agent().persona());
     }
 
     @Bean

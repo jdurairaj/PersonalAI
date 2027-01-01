@@ -18,14 +18,18 @@ spring:
   ai:
     model:
       embedding: ollama
-      chat: none            # chat arrives in M5
+      chat: ${PERSONALAI_CHAT_PROVIDER:ollama}   # local chat model for /api/ask; 'none' turns it off
       decision: none        # Spring AI decision model is not used
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       init:
         pull-model-strategy: when_missing
+        timeout: 30m        # first start downloads the chat model (~5 GB)
       embedding:
         model: ${PERSONALAI_EMBEDDING_MODEL:nomic-embed-text}
+      chat:
+        model: ${PERSONALAI_CHAT_MODEL:qwen3:8b}
+        think: false        # qwen3 reasons first unless told not to; short grounded answers don't need it
     mcp:
       server:
         enabled: ${personalai.mcp.enabled}   # opt-in; see personalai.mcp below

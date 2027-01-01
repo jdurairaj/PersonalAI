@@ -58,6 +58,7 @@ Some integrations are **opt-in** because they can send memories to another servi
 | `zsh: command not found: docker` | Docker Desktop never opened, or its CLI isn't on `PATH` | Steps 1–3 above |
 | Tests fail with `Could not find a valid Docker environment` | Docker isn't running, so Testcontainers can't start Postgres | Start Docker Desktop and wait for "running", then re-run |
 | Tests fail with `Could not find unix domain socket ... /var/run/docker.sock` | A non-default Docker engine (Colima, OrbStack, Rancher) | `docker context ls`, then set `DOCKER_HOST` to that engine's socket. For Colima also set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` |
+| `/api/ask` is slow or the app restarts while loading `qwen3:8b` | Docker Desktop has too little memory | Give it at least 8 GB, or set `PERSONALAI_CHAT_MODEL=qwen3:4b` |
 | `503 Model provider unavailable` from the API | Ollama isn't reachable | With `docker compose` it starts for you. Otherwise run Ollama and check `OLLAMA_BASE_URL` |
 | `zsh: no such file or directory: pgvector/pgvector:pg16` | That's a Docker image name, not a command | Nothing to do. Tests and compose pull it automatically |
 
@@ -71,7 +72,7 @@ cd PersonalAI
 docker compose up --build
 ```
 
-The first start downloads the `nomic-embed-text` embedding model (~270 MB) into the Ollama volume.
+The first start downloads two models into the Ollama volume: `nomic-embed-text` for search (~270 MB) and `qwen3:8b` for answers (~5 GB). The app waits for both, so the first start can take a few minutes. Give Docker Desktop at least 8 GB of memory (**Settings → Resources**).
 
 ```bash
 # One-time: set your passphrase (12+ characters). It is never stored; forget it and the data can't be recovered
@@ -86,6 +87,9 @@ curl -X POST localhost:8080/api/memories \
 # Recall it
 curl 'localhost:8080/api/recall?q=where%20does%20Sam%20go%20to%20school&k=3'
 
+# Ask in plain English; the local model answers from your memories only and cites them
+curl 'localhost:8080/api/ask?q=where%20does%20Sam%20go%20to%20school'
+
 # Who am I talking to?
 curl localhost:8080/api/agent
 ```
@@ -96,6 +100,19 @@ The vault locks after 30 minutes without use (`PERSONALAI_IDLE_TIMEOUT`) and whe
 curl -X POST localhost:8080/api/vault/unlock -H 'Content-Type: application/json' \
   -d '{"passphrase": "correct horse battery staple"}'
 ```
+
+### Faster answers on a Mac
+
+Docker on macOS can't use the Apple GPU, so the Ollama container runs on the CPU and answers take around 10 seconds. Run Ollama natively instead. It uses the GPU and answers in a second or two:
+
+```bash
+brew install ollama          # or install the Ollama app from ollama.com
+ollama serve &               # the app starts this for you
+ollama pull qwen3:8b && ollama pull nomic-embed-text
+OLLAMA_BASE_URL=http://host.docker.internal:11434 docker compose up --build --no-deps db app
+```
+
+`--no-deps` skips the Ollama container. Memory content stays on your machine either way.
 
 ## Connect Claude Desktop (opt-in)
 
@@ -127,6 +144,7 @@ Any MCP client that supports streamable HTTP can connect to `http://localhost:80
 | `POST` | `/api/memories` | `{"text", "type"?: fact\|preference\|event\|note, "tags"?: []}` | `201` + the stored memory |
 | `GET` | `/api/recall` | `q` (required), `k` (1–50, default 8) | Best matches first. `score` is hybrid relevance from 0 to 1 (vector + keyword + recency) and sets the order; `similarity` is raw cosine similarity |
 | `GET` | `/api/memories` | `type`?, `tag`?, `limit` (1–50, default 20) | Newest memories first |
+| `GET` | `/api/ask` | `q` (required), `k` (1–20, default 5) | An answer written by the local chat model from your memories only, citing them as `[1]`, plus the cited `sources`. "I don't know that yet." when nothing matches |
 | `GET` | `/api/vault` | — | `NOT_INITIALIZED`, `LOCKED` or `UNLOCKED`, plus the idle timeout |
 | `POST` | `/api/vault/setup` | `{"passphrase"}` (12+ chars) | `201`; encrypts any memories stored before encryption existed |
 | `POST` | `/api/vault/unlock` | `{"passphrase"}` | `200`, or `401` for a wrong passphrase |
@@ -147,6 +165,9 @@ Errors use RFC 9457 problem JSON: `400` invalid input, `401` wrong passphrase, `
 | `PERSONALAI_DB_USER` / `_PASSWORD` | `personalai` | Database credentials |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Model provider |
 | `PERSONALAI_EMBEDDING_MODEL` | `nomic-embed-text` | Embedding model |
+| `PERSONALAI_CHAT_MODEL` | `qwen3:8b` | Local chat model for `/api/ask` (any Ollama chat model; `qwen3:4b` is lighter) |
+| `PERSONALAI_CHAT_PROVIDER` | `ollama` | `none` turns answers off (`/api/ask` returns `503`) |
+| `OLLAMA_KEEP_ALIVE` | `30m` | How long Ollama keeps models loaded. The first question after a load takes 10–30 s; later ones are faster |
 | `PERSONALAI_EMBEDDING_DIMENSIONS` | `768` | Must match the model. Fixed when the database is first created |
 | `PERSONALAI_SECURITY_MODE` | `standard` | `strict` skips the plaintext full-text index |
 | `PERSONALAI_BIND_ADDRESS` | `127.0.0.1` | The server only listens on localhost by default |
@@ -178,12 +199,12 @@ Run the app against a local Postgres and Ollama:
 | Module | Package | Contents |
 |---|---|---|
 | `core` | `core.model` | Domain model: `Memory`, `MemoryType`, `MemoryStatus`, `RecalledMemory`, `VaultStatus` |
-| | `core.service` | `MemoryService` (remember, recall, list), `VaultService`, `HybridRanker` |
-| | `core.port` | Interfaces the core depends on: `MemoryRepository`, `UserKeyRepository`, `Embedder`, `ContentCipher`, `KeyVault` |
+| | `core.service` | `MemoryService` (remember, recall, list), `AskService` (answers with citations), `VaultService`, `HybridRanker` |
+| | `core.port` | Interfaces the core depends on: `MemoryRepository`, `UserKeyRepository`, `Embedder`, `LanguageModel`, `ContentCipher`, `KeyVault` |
 | | `core.exception` | Vault errors: locked, not set up, already set up, wrong passphrase |
 | `security` | `security` | `TinkKeyVault` (AES-256-GCM via Tink) and `Argon2Kdf` (Bouncy Castle) |
 | `storage` | `storage` | Postgres + pgvector repositories for memories and keys; Flyway migrations in `db/migration` |
-| `models` | `models` | Spring AI adapters (embeddings now, chat later) |
+| `models` | `models` | Spring AI adapters for embeddings and chat |
 | `api` | `api.dto` | Request and response records: `RememberRequest`, `MemoryResponse`, `RecallResponse`, `MemoryListResponse`, `PassphraseRequest`, `VaultResponse`, `AgentResponse` |
 | | `api.web` | REST controllers and error handling |
 | | `api.config` | `PersonalAiProperties` (`personalai.*`), bean wiring and the startup privacy notice |

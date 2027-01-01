@@ -22,6 +22,8 @@ services:
 
   ollama:
     image: ollama/ollama:latest
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}   # keep models in memory between questions (matches the vault idle lock)
     volumes:
       - ollama:/root/.ollama
     ports:
@@ -43,10 +45,11 @@ services:
       PERSONALAI_DB_URL: jdbc:postgresql://db:5432/personalai
       PERSONALAI_DB_USER: personalai
       PERSONALAI_DB_PASSWORD: ${PERSONALAI_DB_PASSWORD:-personalai}
-      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}   # Mac: http://host.docker.internal:11434 for native Ollama (GPU)
       PERSONALAI_AGENT_NAME: ${PERSONALAI_AGENT_NAME:-Iyal}
       PERSONALAI_EMBEDDING_MODEL: ${PERSONALAI_EMBEDDING_MODEL:-nomic-embed-text}
       PERSONALAI_EMBEDDING_DIMENSIONS: ${PERSONALAI_EMBEDDING_DIMENSIONS:-768}
+      PERSONALAI_CHAT_MODEL: ${PERSONALAI_CHAT_MODEL:-qwen3:8b}
       PERSONALAI_MCP_ENABLED: ${PERSONALAI_MCP_ENABLED:-false}   # opt-in; see README "Connect Claude Desktop"
     ports:
       - "127.0.0.1:8080:8080"
