@@ -1,6 +1,8 @@
 package io.github.jdurairaj.personalai.api.config;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -49,7 +51,8 @@ public record PersonalAiProperties(
             @PositiveOrZero @DefaultValue("1.0") double vectorWeight,
             @PositiveOrZero @DefaultValue("1.0") double keywordWeight,
             @PositiveOrZero @DefaultValue("0.01") double recencyWeight,
-            @Positive @DefaultValue("180") double recencyHalfLifeDays) {
+            @Positive @DefaultValue("180") double recencyHalfLifeDays,
+            @DecimalMin("0.0") @DecimalMax("1.0") @DefaultValue("0.5") double classifyMinSimilarity) {
     }
 
     public enum SecurityMode { STANDARD, STRICT }

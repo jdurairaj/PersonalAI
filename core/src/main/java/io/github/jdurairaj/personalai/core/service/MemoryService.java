@@ -87,6 +87,11 @@ public class MemoryService {
                 .toList();
     }
 
+    /** Fails fast with a vault error when this user's memories can't be read right now. */
+    public void requireUnlocked(UUID userId) {
+        cipher.checkAvailable(Objects.requireNonNull(userId, "userId"));
+    }
+
     public List<Memory> list(UUID userId, MemoryType type, String tag, int limit) {
         Objects.requireNonNull(userId, "userId");
         cipher.checkAvailable(userId);

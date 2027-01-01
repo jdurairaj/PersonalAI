@@ -20,6 +20,12 @@ spring:
       embedding: ollama
       chat: ${PERSONALAI_CHAT_PROVIDER:ollama}   # local chat model for /api/ask; 'none' turns it off
       decision: none        # Spring AI decision model is not used
+    retry:                  # Spring AI retries model calls; keep it short so a bad reply fails fast
+      max-attempts: 2
+      backoff:
+        initial-interval: 1s
+        multiplier: 2
+        max-interval: 5s
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       init:
@@ -65,6 +71,7 @@ personalai:
     dimensions: ${PERSONALAI_EMBEDDING_DIMENSIONS:768}
   memory:
     recall-top-k: 8
+    classify-min-similarity: 0.5   # stored memories less similar than this aren't compared with new facts
   security:
     mode: ${PERSONALAI_SECURITY_MODE:standard}
     idle-timeout: ${PERSONALAI_IDLE_TIMEOUT:30m}   # vault locks itself after this long unused
