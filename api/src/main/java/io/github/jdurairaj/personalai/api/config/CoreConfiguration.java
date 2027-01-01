@@ -3,16 +3,19 @@ package io.github.jdurairaj.personalai.api.config;
 import io.github.jdurairaj.personalai.core.exception.ModelUnavailableException;
 import io.github.jdurairaj.personalai.core.port.Embedder;
 import io.github.jdurairaj.personalai.core.port.FactExtractor;
+import io.github.jdurairaj.personalai.core.port.FactJudge;
 import io.github.jdurairaj.personalai.core.port.LanguageModel;
 import io.github.jdurairaj.personalai.core.port.MemoryRepository;
 import io.github.jdurairaj.personalai.core.port.UserKeyRepository;
 import io.github.jdurairaj.personalai.core.service.AskService;
+import io.github.jdurairaj.personalai.core.service.ClassificationService;
 import io.github.jdurairaj.personalai.core.service.ExtractionService;
 import io.github.jdurairaj.personalai.core.service.HybridRanker;
 import io.github.jdurairaj.personalai.core.service.MemoryService;
 import io.github.jdurairaj.personalai.core.service.VaultService;
 import io.github.jdurairaj.personalai.models.SpringAiEmbedder;
 import io.github.jdurairaj.personalai.models.SpringAiFactExtractor;
+import io.github.jdurairaj.personalai.models.SpringAiFactJudge;
 import io.github.jdurairaj.personalai.models.SpringAiLanguageModel;
 import io.github.jdurairaj.personalai.security.Argon2Kdf;
 import io.github.jdurairaj.personalai.security.TinkKeyVault;
@@ -73,6 +76,27 @@ public class CoreConfiguration {
             };
         }
         return new SpringAiFactExtractor(model, modelName);
+    }
+
+    /** Fact comparison with the configured chat model, or one that reports "not configured". */
+    @Bean
+    @ConditionalOnMissingBean
+    FactJudge factJudge(ObjectProvider<ChatModel> chatModel,
+                        @Value("${spring.ai.ollama.chat.model:}") String modelName) {
+        ChatModel model = chatModel.getIfAvailable();
+        if (model == null) {
+            return (instructions, prompt) -> {
+                throw new ModelUnavailableException(
+                        "No chat model is configured. Set spring.ai.model.chat=ollama and PERSONALAI_CHAT_MODEL.");
+            };
+        }
+        return new SpringAiFactJudge(model, modelName);
+    }
+
+    @Bean
+    ClassificationService classificationService(ExtractionService extraction, MemoryService memories,
+                                                FactJudge judge, PersonalAiProperties props) {
+        return new ClassificationService(extraction, memories, judge, props.memory().classifyMinSimilarity());
     }
 
     @Bean

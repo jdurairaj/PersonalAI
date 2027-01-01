@@ -9,6 +9,7 @@ import io.github.jdurairaj.personalai.core.exception.VaultNotInitializedExceptio
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.retry.NonTransientAiException;
+import org.springframework.ai.retry.TransientAiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -72,6 +73,14 @@ public class ApiExceptionHandler {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "Model provider unavailable",
                 "The model provider returned an error: " + e.getMessage()
                         + ". Check PERSONALAI_CHAT_MODEL and that the model is pulled in Ollama.");
+    }
+
+    /** Ollama failed in a way that may pass, e.g. overloaded. Spring AI already retried. */
+    @ExceptionHandler(TransientAiException.class)
+    ProblemDetail modelBusy(TransientAiException e) {
+        log.warn("Model provider temporary error: {}", e.getMessage());
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Model provider unavailable",
+                "The model provider failed: " + e.getMessage() + ". Try again in a moment.");
     }
 
     @ExceptionHandler(ResourceAccessException.class)

@@ -65,6 +65,9 @@ public abstract class IntegrationTestBase {
     protected ScriptedFactExtractor factExtractor;
 
     @Autowired
+    protected ScriptedFactJudge factJudge;
+
+    @Autowired
     private WebApplicationContext context;
 
     @LocalServerPort
@@ -97,6 +100,7 @@ public abstract class IntegrationTestBase {
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
         languageModel.reset();
         factExtractor.reset();
+        factJudge.reset();
         jdbc.sql("DELETE FROM memory_entities").update();
         jdbc.sql("DELETE FROM memories").update();
         jdbc.sql("DELETE FROM audit_log").update();
@@ -135,6 +139,12 @@ public abstract class IntegrationTestBase {
         @Primary
         ScriptedFactExtractor scriptedFactExtractor() {
             return new ScriptedFactExtractor();
+        }
+
+        @Bean
+        @Primary
+        ScriptedFactJudge scriptedFactJudge() {
+            return new ScriptedFactJudge();
         }
     }
 }

@@ -14,7 +14,7 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 | M0 | Design and setup | Dec 31, 2026 | Design doc, plan, name, repo folder | ✅ Done | ██████████ 100% |
 | M1 | Foundation | Jan 2–3, 2027 | Spring Boot skeleton, Docker Compose, schema, embeddings, `remember` and `recall` (REST) | ✅ Done | ██████████ 100% |
 | M2 | MCP and security | Jan 9–10 | Opt-in MCP server (off by default), Tink encryption, passphrase unlock, hybrid search | ✅ Done | ██████████ 100% |
-| M3 | Intelligence | Jan 16–17 | Fact extraction, dedupe, contradiction handling, review queue, `ingest`, local answers (`/api/ask`) | 🟡 In progress | ███░░░░░░░ 29% |
+| M3 | Intelligence | Jan 16–17 | Fact extraction, dedupe, contradiction handling, review queue, `ingest`, local answers (`/api/ask`) | 🟡 In progress | ████░░░░░░ 43% |
 | M4 | CLI and governance | Jan 23–24 | Picocli CLI, `forget`, `export`, audit log, agent-name alias | ⬜ Not started | ░░░░░░░░░░ 0% |
 | M5 | Web UI, part 1 | Jan 30–31 | React app: Chat and Memories pages | ⬜ Not started | ░░░░░░░░░░ 0% |
 | M6 | Web UI part 2 and release | Feb 6–7 | Review, History and Settings pages; evals; docs; CI; v0.1.0 | ⬜ Not started | ░░░░░░░░░░ 0% |
@@ -58,8 +58,8 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 ### M3 — Intelligence (Weekend 3: Jan 16–17)
 | # | Task | Done when | Status |
 |---|---|---|---|
-| 3.1 | Extraction prompt and JSON schema; structured output parsing with retries | 10 sample chats produce valid facts | 🟡 Branch `m3-extract` |
-| 3.2 | Similarity lookup and classification: NEW / DUPLICATE / UPDATE / CONTRADICTION | Classifier test suite passes ≥ 80% | ⬜ |
+| 3.1 | Extraction prompt and JSON schema; structured output parsing with retries | 10 sample chats produce valid facts | ✅ |
+| 3.2 | Similarity lookup and classification: NEW / DUPLICATE / UPDATE / CONTRADICTION | Classifier test suite passes ≥ 80% | 🟡 Branch `m3-classify` |
 | 3.3 | Supersede logic (`valid_to`, `superseded_by`) and history query | "Moved to Hillcrest" supersedes the Lakeview address | ⬜ |
 | 3.4 | Review queue (`pending_review` below 0.70 confidence) | Low-confidence facts aren't active until approved | ⬜ |
 | 3.5 | MCP `ingest` tool plus `POST /api/ingest` | Pasted chat returns an added/merged/superseded summary | ⬜ |
@@ -125,6 +125,7 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 
 | Date | Change |
 |---|---|
+| 2026-12-31 | `/api/extract` merged (3.1): current-state facts, absolute dates in the user's time zone, no guessed relationships. Native Ollama on Mac measured (~2× faster than Docker). Started 3.2 classification on `m3-classify` |
 | 2026-12-31 | `/api/ask` merged (3.6, 3.7). Reasoning turned off (`think: false`): warm answers 9.5 s → 0.9 s on CPU. Started 3.1 extraction on `m3-extract` |
 | 2026-12-31 | M3 started: default chat model `qwen3:8b` (D2), `/api/ask` on branch `m3-ask`. Repo history reset to one clean commit before going public |
 | 2026-12-31 | M2 implemented on branch `m2-mcp-security`: new `security` module (Tink AES-256-GCM, Argon2id), vault setup/unlock/lock with 30-min idle lock and migration of plaintext rows, hybrid search (RRF + recency tie-break), `GET /api/memories`, opt-in MCP tools. Packages: `core.exception`, `VaultStatus` in `core.model`, `KeyVault` in `core.port`. Fixed KDF parameter parsing after jsonb reordered keys |

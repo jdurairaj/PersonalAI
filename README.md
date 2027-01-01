@@ -160,6 +160,7 @@ Any MCP client that supports streamable HTTP can connect to `http://localhost:80
 | `GET` | `/api/memories` | `type`?, `tag`?, `limit` (1–50, default 20) | Newest memories first |
 | `GET` | `/api/ask` | `q` (required), `k` (1–20, default 5) | An answer written by the local chat model from your memories only, citing them as `[1]`, plus the cited `sources`. "I don't know that yet." when nothing matches |
 | `POST` | `/api/extract` | `{"text"}` (up to 20,000 chars), e.g. a pasted chat | Durable facts found by the local model: `[{"text", "type", "confidence"}]`. **Preview only, nothing is stored** |
+| `POST` | `/api/classify` | `{"text"}` | Each extracted fact with a verdict against your stored memories: `NEW`, `DUPLICATE`, `UPDATE` or `CONTRADICTION`, plus the `related` memory and a `reason`. Needs the vault unlocked. **Preview only, nothing is stored** |
 | `GET` | `/api/vault` | — | `NOT_INITIALIZED`, `LOCKED` or `UNLOCKED`, plus the idle timeout |
 | `POST` | `/api/vault/setup` | `{"passphrase"}` (12+ chars) | `201`; encrypts any memories stored before encryption existed |
 | `POST` | `/api/vault/unlock` | `{"passphrase"}` | `200`, or `401` for a wrong passphrase |
@@ -192,6 +193,20 @@ Errors use RFC 9457 problem JSON: `400` invalid input, `401` wrong passphrase, `
 
 ## Development
 
+`./dev.sh` runs common steps in order and stops at the first failure:
+
+```bash
+./dev.sh verify up hc unlock          # test, rebuild, wait until healthy, unlock
+./dev.sh ask "where does Sam go to school"
+./dev.sh -v verify                    # show full output live
+./dev.sh log verify                   # output of the last 'verify'
+./dev.sh                              # list every step
+```
+
+Each step shows a spinner and then ✓ or ✗ with its time. Output is saved in `.dev-logs/` (git-ignored); on failure the last lines are printed.
+
+`unlock` reads `PERSONALAI_PASSPHRASE` from the environment or `.env` (git-ignored, plain text), otherwise asks (hidden). `up` skips the Ollama container when `.env` points at native Ollama.
+
 Requires Java 21. Tests start Postgres + pgvector with Testcontainers (needs Docker running) and use a fake embedding model, so Ollama isn't needed.
 
 ```bash
@@ -215,8 +230,8 @@ Run the app against a local Postgres and Ollama:
 | Module | Package | Contents |
 |---|---|---|
 | `core` | `core.model` | Domain model: `Memory`, `MemoryType`, `MemoryStatus`, `RecalledMemory`, `VaultStatus` |
-| | `core.service` | `MemoryService` (remember, recall, list), `AskService` (answers with citations), `ExtractionService` (facts from text), `VaultService`, `HybridRanker` |
-| | `core.port` | Interfaces the core depends on: `MemoryRepository`, `UserKeyRepository`, `Embedder`, `LanguageModel`, `FactExtractor`, `ContentCipher`, `KeyVault` |
+| | `core.service` | `MemoryService` (remember, recall, list), `AskService` (answers with citations), `ExtractionService` (facts from text), `ClassificationService` (new, duplicate, update or contradiction), `VaultService`, `HybridRanker` |
+| | `core.port` | Interfaces the core depends on: `MemoryRepository`, `UserKeyRepository`, `Embedder`, `LanguageModel`, `FactExtractor`, `FactJudge`, `ContentCipher`, `KeyVault` |
 | | `core.exception` | Vault errors: locked, not set up, already set up, wrong passphrase |
 | `security` | `security` | `TinkKeyVault` (AES-256-GCM via Tink) and `Argon2Kdf` (Bouncy Castle) |
 | `storage` | `storage` | Postgres + pgvector repositories for memories and keys; Flyway migrations in `db/migration` |

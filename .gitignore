@@ -16,3 +16,6 @@ target/
 # Local secrets
 .env
 *.local.yml
+
+# ./dev.sh step output
+.dev-logs/
