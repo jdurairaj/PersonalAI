@@ -26,7 +26,7 @@ import org.testcontainers.utility.DockerImageName;
  * <p>By default a {@code pgvector/pgvector:pg16} Testcontainer is started (needs Docker). To use an
  * existing database instead, set {@code PERSONALAI_TEST_DB_URL} (plus {@code _USER} / {@code _PASSWORD}).
  * The embedding model is replaced with {@link HashingEmbeddingModel} and the chat model with
- * {@link ScriptedLanguageModel}, so Ollama is not needed.
+ * {@link ScriptedLanguageModel} / {@link ScriptedFactExtractor}, so Ollama is not needed.
  *
  * <p>Before each test all memories are deleted, the vault is reset and set up with
  * {@link #PASSPHRASE}, so tests start unlocked. Tests of the vault itself call {@link #resetVault()}.
@@ -62,6 +62,9 @@ public abstract class IntegrationTestBase {
     protected ScriptedLanguageModel languageModel;
 
     @Autowired
+    protected ScriptedFactExtractor factExtractor;
+
+    @Autowired
     private WebApplicationContext context;
 
     @LocalServerPort
@@ -93,6 +96,7 @@ public abstract class IntegrationTestBase {
     void resetData() {
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
         languageModel.reset();
+        factExtractor.reset();
         jdbc.sql("DELETE FROM memory_entities").update();
         jdbc.sql("DELETE FROM memories").update();
         jdbc.sql("DELETE FROM audit_log").update();
@@ -125,6 +129,12 @@ public abstract class IntegrationTestBase {
         @Primary
         ScriptedLanguageModel scriptedLanguageModel() {
             return new ScriptedLanguageModel();
+        }
+
+        @Bean
+        @Primary
+        ScriptedFactExtractor scriptedFactExtractor() {
+            return new ScriptedFactExtractor();
         }
     }
 }
