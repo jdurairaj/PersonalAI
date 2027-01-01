@@ -107,16 +107,26 @@ curl -X POST localhost:8080/api/vault/unlock -H 'Content-Type: application/json'
 
 ### Faster answers on a Mac
 
-Docker on macOS can't use the Apple GPU, so the Ollama container runs on the CPU and answers take around 10 seconds. Run Ollama natively instead. It uses the GPU and answers in a second or two:
+Docker on macOS can't use the Apple GPU, so the Ollama container runs on the CPU. Run Ollama natively instead and point the app at it. Measured on an M1 Pro (32 GB), `qwen3:8b`:
+
+| | Ollama in Docker (CPU) | Native Ollama (GPU) |
+|---|---|---|
+| `/api/extract`, warm | ~12 s | ~5.6 s (`qwen3:4b`: ~3.7 s) |
+| Prompt processing | ~24 tokens/s | ~104 tokens/s |
+
+One-time setup:
 
 ```bash
-brew install ollama          # or install the Ollama app from ollama.com
-ollama serve &               # the app starts this for you
-ollama pull qwen3:8b && ollama pull nomic-embed-text
-OLLAMA_BASE_URL=http://host.docker.internal:11434 docker compose up --build --no-deps db app
+brew install --cask ollama                      # or the app from ollama.com; it starts at login
+docker compose stop ollama                      # free port 11434 for the Mac app
+launchctl setenv OLLAMA_KEEP_ALIVE 30m          # keep models loaded between questions
+launchctl setenv OLLAMA_CONTEXT_LENGTH 8192     # plenty for our prompts; the 32K default uses ~4 GB more
+killall Ollama; open -a Ollama
+echo "OLLAMA_BASE_URL=http://host.docker.internal:11434" >> .env
+docker compose up -d --no-deps app              # --no-deps skips the Ollama container
 ```
 
-`--no-deps` skips the Ollama container. Memory content stays on your machine either way.
+The first start downloads the models into `~/.ollama` (or run `ollama pull qwen3:8b && ollama pull nomic-embed-text` to watch progress). `ollama ps` should show `100% GPU`. To go back to Docker, remove the `OLLAMA_BASE_URL` line from `.env` and run `docker compose up -d`. Memory content stays on your machine either way.
 
 ## Connect Claude Desktop (opt-in)
 
