@@ -25,7 +25,7 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 
 | Order | Item | Branch | Status |
 |---|---|---|---|
-| 1 | Live check of 3.3 on the real stack: supersede Lakeview → Hillcrest, history shows both, `/api/ask` answers Hillcrest | `m3-supersede` | ⬜ then push and PR |
+| 1 | Live check of 3.3 on the real stack: supersede Lakeview → Hillcrest, history shows both, `/api/ask` answers Hillcrest | `m3-supersede` | ✅ validated live; PR open |
 | 2 | **3.4 Review queue**: facts below 0.70 confidence stored as `pending_review`, out of recall until approved; `GET /api/review`, `POST /api/review/{id}/approve\|reject` | `m3-review` | ⬜ |
 | 2b | `/api/ask`: when memories conflict, prefer the most recent one (dates are already in the prompt; add the rule to the system prompt + a test that the rule is present) | `m3-review` or its own small PR, before 3.5 | ⬜ |
 | 3 | **3.5 Ingest**: `POST /api/ingest` + MCP `ingest` — extract → classify → NEW: store, DUPLICATE: skip, UPDATE/CONTRADICTION: supersede, low confidence: review queue; returns an added/merged/superseded/queued summary | `m3-ingest` | ⬜ |
@@ -138,6 +138,7 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 
 | Date | Change |
 |---|---|
+| 2027-01-02 | 3.3 validated live: Lakeview → Hillcrest supersede, history shows both, `/api/ask` answers Hillcrest. Found that `/api/ask` picked the older of two current conflicting facts; added 2b (prefer the newest) and eval case 5b. `dev.sh unlock` no longer sends an empty passphrase |
 | 2027-01-01 | 3.2 classify merged; packages renamed to `io.personalai`. 3.3 supersede: atomic replace, `POST /api/memories/{id}/supersede`, `GET /api/memories/{id}/history`; 82 tests |
 | 2026-12-31 | `/api/extract` merged (3.1): current-state facts, absolute dates in the user's time zone, no guessed relationships. Native Ollama on Mac measured (~2× faster than Docker). Started 3.2 classification on `m3-classify` |
 | 2026-12-31 | `/api/ask` merged (3.6, 3.7). Reasoning turned off (`think: false`): warm answers 9.5 s → 0.9 s on CPU. Started 3.1 extraction on `m3-extract` |
