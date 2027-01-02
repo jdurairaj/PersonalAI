@@ -27,9 +27,11 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 |---|---|---|---|
 | 1 | Live check of 3.3 on the real stack: supersede Lakeview → Hillcrest, history shows both, `/api/ask` answers Hillcrest | `m3-supersede` | ⬜ then push and PR |
 | 2 | **3.4 Review queue**: facts below 0.70 confidence stored as `pending_review`, out of recall until approved; `GET /api/review`, `POST /api/review/{id}/approve\|reject` | `m3-review` | ⬜ |
+| 2b | `/api/ask`: when memories conflict, prefer the most recent one (dates are already in the prompt; add the rule to the system prompt + a test that the rule is present) | `m3-review` or its own small PR, before 3.5 | ⬜ |
 | 3 | **3.5 Ingest**: `POST /api/ingest` + MCP `ingest` — extract → classify → NEW: store, DUPLICATE: skip, UPDATE/CONTRADICTION: supersede, low confidence: review queue; returns an added/merged/superseded/queued summary | `m3-ingest` | ⬜ |
 | 4 | M3 wrap-up: README/DESIGN for ingest, M3 marked done | with 3.5 | ⬜ |
 | 5 | Extraction and classification eval cases (see the note above §3) | M6 | ⬜ |
+| 5b | M6 eval case: two current conflicting facts → the answer uses the newer one | M6 | ⬜ |
 | 6 | Before going public: rewrite the author of commits `128417c` and `8252698` to the GitHub no-reply address | `main` (force push) | ⬜ |
 
 ---
