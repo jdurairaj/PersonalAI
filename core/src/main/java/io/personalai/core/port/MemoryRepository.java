@@ -5,6 +5,7 @@ import io.personalai.core.model.MemoryType;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -33,6 +34,26 @@ public interface MemoryRepository {
     void updateContent(UUID memoryId, byte[] contentEncrypted, int encVersion);
 
     long countActive(UUID userId);
+
+    /**
+     * Atomically inserts {@code row} and closes {@code supersedesId}: the old memory gets
+     * {@code status = superseded}, {@code valid_to = now} and {@code superseded_by = new id}.
+     * A {@code null} type or tags in {@code row} are taken from the old memory.
+     *
+     * @return the new memory, or empty (and nothing written) when {@code supersedesId} is not a
+     *         current memory of this user
+     */
+    Optional<Replacement> insertSuperseding(NewMemoryRow row, UUID supersedesId);
+
+    /** Every version linked to {@code memoryId} through {@code superseded_by}, oldest first; empty if unknown. */
+    List<Version> history(UUID userId, UUID memoryId);
+
+    record Replacement(UUID id, Instant createdAt, MemoryType type, List<String> tags) {
+    }
+
+    /** @param validTo {@code null} while current */
+    record Version(Candidate candidate, Instant validTo, UUID supersededBy) {
+    }
 
     record NewMemoryRow(
             UUID userId,

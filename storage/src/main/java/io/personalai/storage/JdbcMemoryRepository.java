@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -29,6 +30,53 @@ public class JdbcMemoryRepository implements MemoryRepository {
                     to_tsvector('english', CAST(:searchText AS text)),
                     :tags, :confidence, :status)
             RETURNING id, created_at
+            """;
+
+    /**
+     * One statement, so it is atomic: lock the old row only if it is still current, insert the new row
+     * (type and tags default to the old row's), then close the old row. If the old row isn't current,
+     * {@code old} is empty and nothing is inserted or updated.
+     */
+    private static final String INSERT_SUPERSEDING = """
+            WITH old AS (
+                SELECT id, type, tags FROM memories
+                WHERE id = :oldId AND user_id = :userId AND status = 'active' AND valid_to IS NULL
+                FOR UPDATE
+            ), inserted AS (
+                INSERT INTO memories (user_id, type, content_enc, enc_version, embedding, search_tsv, tags,
+                                      confidence, status)
+                SELECT :userId, COALESCE(CAST(:type AS text), old.type), :content, :encVersion,
+                       CAST(:embedding AS vector), to_tsvector('english', CAST(:searchText AS text)),
+                       COALESCE(CAST(:tags AS text[]), old.tags), :confidence, 'active'
+                FROM old
+                RETURNING id, created_at, type, tags
+            ), closed AS (
+                UPDATE memories m
+                SET status = 'superseded', valid_to = now(), superseded_by = inserted.id, updated_at = now()
+                FROM inserted
+                WHERE m.id = :oldId
+                RETURNING m.id
+            )
+            SELECT id, created_at, type, tags FROM inserted
+            """;
+
+    /** Walks superseded_by backwards (older versions) and forwards (newer ones) from :id. */
+    private static final String HISTORY = """
+            WITH RECURSIVE older(id) AS (
+                SELECT id FROM memories WHERE id = :id AND user_id = :userId
+                UNION
+                SELECT m.id FROM memories m JOIN older o ON m.superseded_by = o.id WHERE m.user_id = :userId
+            ), newer(id) AS (
+                SELECT id FROM memories WHERE id = :id AND user_id = :userId
+                UNION
+                SELECT m.superseded_by FROM memories m JOIN newer n ON m.id = n.id
+                WHERE m.superseded_by IS NOT NULL
+            )
+            SELECT id, user_id, type, content_enc, enc_version, tags, confidence, status, created_at,
+                   0.0 AS similarity, valid_to, superseded_by
+            FROM memories
+            WHERE user_id = :userId AND id IN (SELECT id FROM older UNION SELECT id FROM newer)
+            ORDER BY created_at, id
             """;
 
     private static final String NEAREST = """
@@ -166,6 +214,36 @@ public class JdbcMemoryRepository implements MemoryRepository {
                 .param("content", contentEncrypted)
                 .param("encVersion", encVersion)
                 .update();
+    }
+
+    @Override
+    public Optional<Replacement> insertSuperseding(NewMemoryRow row, UUID supersedesId) {
+        return jdbc.sql(INSERT_SUPERSEDING)
+                .param("oldId", supersedesId)
+                .param("userId", row.userId())
+                .param("type", row.type() == null ? null : row.type().code())
+                .param("content", row.contentEncrypted())
+                .param("encVersion", row.encVersion())
+                .param("embedding", toVectorLiteral(row.embedding()))
+                .param("searchText", indexPlaintext ? row.searchText() : null)
+                .param("tags", row.tags() == null ? null : row.tags().toArray(String[]::new))
+                .param("confidence", row.confidence())
+                .query((rs, n) -> new Replacement(rs.getObject("id", UUID.class),
+                        rs.getTimestamp("created_at").toInstant(),
+                        MemoryType.fromCode(rs.getString("type")),
+                        readTags(rs)))
+                .optional();
+    }
+
+    @Override
+    public List<Version> history(UUID userId, UUID memoryId) {
+        return jdbc.sql(HISTORY)
+                .param("userId", userId)
+                .param("id", memoryId)
+                .query((rs, n) -> new Version(CANDIDATE_MAPPER.mapRow(rs, n),
+                        toInstant(rs.getTimestamp("valid_to")),
+                        rs.getObject("superseded_by", UUID.class)))
+                .list();
     }
 
     @Override

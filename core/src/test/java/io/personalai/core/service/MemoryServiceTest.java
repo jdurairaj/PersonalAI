@@ -119,6 +119,36 @@ class MemoryServiceTest {
     }
 
     /** Tiny deterministic embedder: counts of three keywords. */
+    @Test
+    void supersedeKeepsTypeAndTagsWhenNotGiven() {
+        Memory old = service.remember(USER, "The user lives in Lakeview", MemoryType.FACT, List.of("home"));
+
+        Memory replacement = service.supersede(USER, old.id(), "The user lives in Hillcrest", null, null, 0.9f);
+
+        assertThat(replacement.type()).isEqualTo(MemoryType.FACT);
+        assertThat(replacement.tags()).containsExactly("home");
+        assertThat(replacement.confidence()).isEqualTo(0.9f);
+        assertThat(repository.lastSuperseded).isEqualTo(old.id());
+    }
+
+    @Test
+    void supersedeRejectsUnknownIdsAndBadInput() {
+        Memory old = service.remember(USER, "x", MemoryType.FACT, List.of());
+
+        assertThatThrownBy(() -> service.supersede(USER, UUID.randomUUID(), "y", null, null, 1f))
+                .isInstanceOf(io.personalai.core.exception.MemoryNotFoundException.class);
+        assertThatThrownBy(() -> service.supersede(USER, old.id(), " ", null, null, 1f))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.supersede(USER, old.id(), "y", null, null, 1.5f))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void historyOfUnknownIdIsNotFound() {
+        assertThatThrownBy(() -> service.history(USER, UUID.randomUUID()))
+                .isInstanceOf(io.personalai.core.exception.MemoryNotFoundException.class);
+    }
+
     static final class KeywordEmbedder implements Embedder {
         private final int dims;
         KeywordEmbedder(int dims) { this.dims = dims; }
@@ -205,6 +235,30 @@ class MemoryServiceTest {
         @Override
         public long countActive(UUID userId) {
             return rows.size();
+        }
+
+        /** Records the call; supersedes only ids this fake stored. */
+        UUID lastSuperseded;
+
+        @Override
+        public java.util.Optional<Replacement> insertSuperseding(NewMemoryRow row, UUID supersedesId) {
+            int old = ids.indexOf(supersedesId);
+            if (old < 0) {
+                return java.util.Optional.empty();
+            }
+            NewMemoryRow filled = new NewMemoryRow(row.userId(),
+                    row.type() == null ? rows.get(old).type() : row.type(), row.contentEncrypted(), row.encVersion(),
+                    row.searchText(), row.embedding(), row.tags() == null ? rows.get(old).tags() : row.tags(),
+                    row.confidence(), row.status());
+            Stored s = insert(filled);
+            lastSuperseded = supersedesId;
+            return java.util.Optional.of(new Replacement(s.id(), s.createdAt(), filled.type(), filled.tags()));
+        }
+
+        @Override
+        public List<Version> history(UUID userId, UUID memoryId) {
+            int i = ids.indexOf(memoryId);
+            return i < 0 ? List.of() : List.of(new Version(candidate(i, 0), null, null));
         }
 
         private Candidate candidate(int i, double similarity) {

@@ -158,6 +158,8 @@ Any MCP client that supports streamable HTTP can connect to `http://localhost:80
 | `POST` | `/api/memories` | `{"text", "type"?: fact\|preference\|event\|note, "tags"?: []}` | `201` + the stored memory |
 | `GET` | `/api/recall` | `q` (required), `k` (1–50, default 8) | Best matches first. `score` is hybrid relevance from 0 to 1 (vector + keyword + recency) and sets the order; `similarity` is raw cosine similarity |
 | `GET` | `/api/memories` | `type`?, `tag`?, `limit` (1–50, default 20) | Newest memories first |
+| `POST` | `/api/memories/{id}/supersede` | `{"text", "type"?, "tags"?, "confidence"?}` | `201` + the new version. The old one drops out of recall, list and answers but stays in its history; type and tags carry over unless given. `404` if the memory isn't current |
+| `GET` | `/api/memories/{id}/history` | — | Every version, oldest first, with `validFrom`, `validTo` and `supersededBy`. Any version's id works |
 | `GET` | `/api/ask` | `q` (required), `k` (1–20, default 5) | An answer written by the local chat model from your memories only, citing them as `[1]`, plus the cited `sources`. "I don't know that yet." when nothing matches |
 | `POST` | `/api/extract` | `{"text"}` (up to 20,000 chars), e.g. a pasted chat | Durable facts found by the local model: `[{"text", "type", "confidence"}]`. **Preview only, nothing is stored** |
 | `POST` | `/api/classify` | `{"text"}` | Each extracted fact with a verdict against your stored memories: `NEW`, `DUPLICATE`, `UPDATE` or `CONTRADICTION`, plus the `related` memory and a `reason`. Needs the vault unlocked. **Preview only, nothing is stored** |
@@ -168,7 +170,7 @@ Any MCP client that supports streamable HTTP can connect to `http://localhost:80
 | `GET` | `/api/agent` | — | Agent name, wake words, persona, greeting |
 | `GET` | `/actuator/health` | — | Health |
 
-Errors use RFC 9457 problem JSON: `400` invalid input, `401` wrong passphrase, `409` vault not set up (or already set up), `423` vault locked, `502` the model's output was unusable twice, `503` model provider unreachable.
+Errors use RFC 9457 problem JSON: `400` invalid input, `401` wrong passphrase, `404` memory not found or no longer current, `409` vault not set up (or already set up), `423` vault locked, `502` the model's output was unusable twice, `503` model provider unreachable.
 
 ## Configuration
 

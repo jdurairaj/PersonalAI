@@ -1,8 +1,10 @@
 package io.personalai.core.service;
 
+import io.personalai.core.exception.MemoryNotFoundException;
 import io.personalai.core.model.Memory;
 import io.personalai.core.model.MemoryStatus;
 import io.personalai.core.model.MemoryType;
+import io.personalai.core.model.MemoryVersion;
 import io.personalai.core.model.RecalledMemory;
 import io.personalai.core.port.ContentCipher;
 import io.personalai.core.port.Embedder;
@@ -98,6 +100,54 @@ public class MemoryService {
         String cleanTag = tag == null || tag.isBlank() ? null : tag.strip().toLowerCase(Locale.ROOT);
         return repository.listRecent(userId, type, cleanTag, Math.clamp(limit, 1, MAX_RECALL)).stream()
                 .map(this::toMemory)
+                .toList();
+    }
+
+    /**
+     * Replaces a current memory with a new version. The old one stays in the history but no longer
+     * appears in recall, list or answers.
+     *
+     * @param type       {@code null} keeps the old memory's type
+     * @param tags       {@code null} keeps the old memory's tags
+     * @param confidence 0 to 1
+     * @throws MemoryNotFoundException if {@code oldId} is not a current memory of this user
+     */
+    public Memory supersede(UUID userId, UUID oldId, String text, MemoryType type, List<String> tags,
+                            float confidence) {
+        Objects.requireNonNull(userId, "userId");
+        Objects.requireNonNull(oldId, "oldId");
+        String content = normalizeContent(text);
+        List<String> cleanTags = tags == null ? null : normalizeTags(tags);
+        if (Float.isNaN(confidence) || confidence < 0 || confidence > 1) {
+            throw new IllegalArgumentException("confidence must be between 0 and 1");
+        }
+        byte[] encrypted = cipher.encrypt(userId, content);
+        float[] vector = embedder.embed(content);
+        requireDimensions(vector);
+
+        MemoryRepository.Replacement r = repository.insertSuperseding(new MemoryRepository.NewMemoryRow(
+                        userId, type, encrypted, cipher.version(), content, vector, cleanTags, confidence,
+                        MemoryStatus.ACTIVE), oldId)
+                .orElseThrow(() -> new MemoryNotFoundException(oldId, "current"));
+        return new Memory(r.id(), userId, r.type(), content, r.tags(), confidence, MemoryStatus.ACTIVE,
+                r.createdAt());
+    }
+
+    /**
+     * All versions of the memory {@code id} belongs to, oldest first.
+     *
+     * @throws MemoryNotFoundException if this user has no memory with that id
+     */
+    public List<MemoryVersion> history(UUID userId, UUID id) {
+        Objects.requireNonNull(userId, "userId");
+        Objects.requireNonNull(id, "id");
+        cipher.checkAvailable(userId);
+        List<MemoryRepository.Version> versions = repository.history(userId, id);
+        if (versions.isEmpty()) {
+            throw new MemoryNotFoundException(id, "such");
+        }
+        return versions.stream()
+                .map(v -> new MemoryVersion(toMemory(v.candidate()), v.validTo(), v.supersededBy()))
                 .toList();
     }
 

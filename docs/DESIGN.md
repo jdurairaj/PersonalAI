@@ -261,6 +261,7 @@ erDiagram
 **Field notes**
 
 - `type`: `fact` · `preference` · `event` · `note`
+- Superseding is one SQL statement: lock the old row only if it is still current, insert the new row, set the old row's `status = superseded`, `valid_to = now()`, `superseded_by = new id`. History follows `superseded_by` in both directions (index `memories_superseded_by_idx`, V3).
 - `enc_version`: `0` plaintext (rows written before M2), `1` Tink AES-256-GCM. Setup and unlock re-encrypt any `0` rows in batches of 200. The ciphertext is bound to the owner's `user_id` as associated data.
 - `status`: `active` · `pending_review` · `superseded` · `rejected`
 - `valid_from` / `valid_to`: temporal validity. Current facts have `valid_to IS NULL`.
@@ -556,7 +557,7 @@ The MCP server is **disabled by default** (`personalai.mcp.enabled=false`). When
 ### 8.2 REST (v1)
 `GET /api/agent` · `POST /api/memories` · `POST /api/ingest` · `GET /api/recall?q=` · `GET /api/memories` · `PATCH /api/memories/{id}` · `DELETE /api/memories/{id}` · `GET /api/review` · `POST /api/review/{id}/approve|reject` · `GET /api/export` · `POST /api/ask` · `GET /api/vault` · `POST /api/vault/setup|unlock|lock`
 
-Implemented so far (M2): `agent`, `memories` (POST, GET), `recall`, `vault/*`. Vault errors map to `423` locked, `409` not set up / already set up, `401` wrong passphrase.
+Implemented so far: `agent`, `memories` (POST, GET), `memories/{id}/supersede`, `memories/{id}/history`, `recall`, `ask`, `extract`, `classify`, `vault/*`. Vault errors map to `423` locked, `409` not set up / already set up, `401` wrong passphrase.
 
 ### 8.3 CLI (v1)
 ```
