@@ -1,7 +1,7 @@
 # PersonalAI — Project Plan
 
 **Target:** v0.1.0 release around **Feb 7, 2027**, built over 6 weekends.
-**Last updated:** 2027-01-01 · **Overall progress:** █████░░░░░ **53%** (M0–M2 done, M3 at 71%)
+**Last updated:** 2027-01-02 · **Overall progress:** █████░░░░░ **53%** (M0–M2 done, M3 at 71%)
 
 Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 
@@ -27,11 +27,11 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 |---|---|---|---|
 | 1 | Live check of 3.3 on the real stack: supersede Lakeview → Hillcrest, history shows both, `/api/ask` answers Hillcrest | `m3-supersede` | ✅ validated live; PR open |
 | 2 | **3.4 Review queue**: facts below 0.70 confidence stored as `pending_review`, out of recall until approved; `GET /api/review`, `POST /api/review/{id}/approve\|reject` | `m3-review` | ⬜ |
-| 2b | `/api/ask`: when memories conflict, prefer the most recent one (dates are already in the prompt; add the rule to the system prompt + a test that the rule is present) | `m3-review` or its own small PR, before 3.5 | ⬜ |
+| 2b | `/api/ask`: when memories conflict, prefer the most recent one (dates are already in the prompt; add the rule to the system prompt + a test that the rule is present) | `m3-ask-recency` | ✅ rule + stored time in the user's zone; checked live |
 | 3 | **3.5 Ingest**: `POST /api/ingest` + MCP `ingest` — extract → classify → NEW: store, DUPLICATE: skip, UPDATE/CONTRADICTION: supersede, low confidence: review queue; returns an added/merged/superseded/queued summary | `m3-ingest` | ⬜ |
 | 4 | M3 wrap-up: README/DESIGN for ingest, M3 marked done | with 3.5 | ⬜ |
 | 5 | Extraction and classification eval cases (see the note above §3) | M6 | ⬜ |
-| 5b | M6 eval case: two current conflicting facts → the answer uses the newer one | M6 | ⬜ |
+| 5b | M6 eval case: two current conflicting facts → the answer uses the newer one. Live probe: "Alex works at Acme" (60 days old) vs "Alex works at Globex"; "does Alex work at Acme" ranks Acme [1] — old prompt "Yes, Acme" 3/3, new prompt "Globex" 3/3 | M6 | ⬜ |
 | 6 | Before going public: rewrite the author of commits `128417c` and `8252698` to the GitHub no-reply address | `main` (force push) | ⬜ |
 
 ---
@@ -138,6 +138,7 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 
 | Date | Change |
 |---|---|
+| 2027-01-02 | 2b: `/api/ask` prefers the most recently stored of conflicting memories; prompt dates now use `PERSONALAI_TIME_ZONE` and include the time (were UTC, date only). Live: leading question wrong 3/3 before, right 3/3 after; 84 tests |
 | 2027-01-02 | 3.3 validated live: Lakeview → Hillcrest supersede, history shows both, `/api/ask` answers Hillcrest. Found that `/api/ask` picked the older of two current conflicting facts; added 2b (prefer the newest) and eval case 5b. `dev.sh unlock` no longer sends an empty passphrase |
 | 2027-01-01 | 3.2 classify merged; packages renamed to `io.personalai`. 3.3 supersede: atomic replace, `POST /api/memories/{id}/supersede`, `GET /api/memories/{id}/history`; 82 tests |
 | 2026-12-31 | `/api/extract` merged (3.1): current-state facts, absolute dates in the user's time zone, no guessed relationships. Native Ollama on Mac measured (~2× faster than Docker). Started 3.2 classification on `m3-classify` |

@@ -133,8 +133,8 @@ public class CoreConfiguration {
     }
 
     @Bean
-    AskService askService(MemoryService memories, LanguageModel model, PersonalAiProperties props) {
-        return new AskService(memories, model, props.agent().name(), props.agent().persona());
+    AskService askService(MemoryService memories, LanguageModel model, PersonalAiProperties props, Clock clock) {
+        return new AskService(memories, model, props.agent().name(), props.agent().persona(), clock);
     }
 
     @Bean

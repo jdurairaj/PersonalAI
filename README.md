@@ -160,7 +160,7 @@ Any MCP client that supports streamable HTTP can connect to `http://localhost:80
 | `GET` | `/api/memories` | `type`?, `tag`?, `limit` (1–50, default 20) | Newest memories first |
 | `POST` | `/api/memories/{id}/supersede` | `{"text", "type"?, "tags"?, "confidence"?}` | `201` + the new version. The old one drops out of recall, list and answers but stays in its history; type and tags carry over unless given. `404` if the memory isn't current |
 | `GET` | `/api/memories/{id}/history` | — | Every version, oldest first, with `validFrom`, `validTo` and `supersededBy`. Any version's id works |
-| `GET` | `/api/ask` | `q` (required), `k` (1–20, default 5) | An answer written by the local chat model from your memories only, citing them as `[1]`, plus the cited `sources`. "I don't know that yet." when nothing matches |
+| `GET` | `/api/ask` | `q` (required), `k` (1–20, default 5) | An answer written by the local chat model from your memories only, citing them as `[1]`, plus the cited `sources`. When memories conflict, the most recently stored one wins. "I don't know that yet." when nothing matches |
 | `POST` | `/api/extract` | `{"text"}` (up to 20,000 chars), e.g. a pasted chat | Durable facts found by the local model: `[{"text", "type", "confidence"}]`. **Preview only, nothing is stored** |
 | `POST` | `/api/classify` | `{"text"}` | Each extracted fact with a verdict against your stored memories: `NEW`, `DUPLICATE`, `UPDATE` or `CONTRADICTION`, plus the `related` memory and a `reason`. Needs the vault unlocked. **Preview only, nothing is stored** |
 | `GET` | `/api/vault` | — | `NOT_INITIALIZED`, `LOCKED` or `UNLOCKED`, plus the idle timeout |

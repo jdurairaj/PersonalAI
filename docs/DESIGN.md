@@ -152,7 +152,7 @@ flowchart LR
 | Component | Responsibility |
 |---|---|
 | **API layer** | MCP server, REST controllers, auth/session, request validation |
-| **Agent / Chat** | Builds prompts with the configured persona, calls retrieval, answers with citations |
+| **Agent / Chat** | Builds prompts with the configured persona, calls retrieval, answers with citations. Each memory in the prompt shows when it was stored (`yyyy-MM-dd HH:mm` in `PERSONALAI_TIME_ZONE`); when memories conflict, the system prompt tells the model the most recently stored one is current |
 | **Ingest & extraction** | Turns raw text or conversations into atomic facts; dedupe; contradiction handling; review queue |
 | **Retrieval** | Hybrid search: pgvector similarity + Postgres full-text + recency boost; re-ranking |
 | **Crypto & keys** | Envelope encryption; passphrase unlock (Argon2id); key caching in memory only |
