@@ -32,7 +32,7 @@ Use `./dev.sh`; steps run in order and stop at the first failure.
 ```
 
 - Ollama runs **natively on the Mac** (GPU) on `localhost:11434`; `.env` sets `OLLAMA_BASE_URL=http://host.docker.internal:11434`, and `up` skips the Ollama container. Check with `ollama ps` (expect `100% GPU`).
-- The vault locks on every app restart: run `unlock` after `up`. `.env` may hold `PERSONALAI_PASSPHRASE`; never print it or commit `.env`.
+- The vault locks on every app restart: run `unlock` after `up`. Non-interactive sessions (Claude Code, scripts) must have `PERSONALAI_PASSPHRASE` in `.env` or the environment; without it `unlock` fails rather than prompting. Never print it or commit `.env`.
 - The app takes a few seconds after "Started" to accept requests; `hc` waits for that.
 
 ## Validate every change yourself

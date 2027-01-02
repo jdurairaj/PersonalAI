@@ -126,7 +126,19 @@ while [[ $# -gt 0 ]]; do
     hc) run "hc      (waiting for healthy)" hc wait_healthy; shift ;;
     unlock)
       pass="$PERSONALAI_PASSPHRASE"
-      if [[ -z "$pass" ]]; then read -rsp "Passphrase: " pass; echo; fi
+      if [[ -z "$pass" ]]; then
+        if [[ ! -t 0 ]]; then
+          fail "unlock" 0
+          echo "set PERSONALAI_PASSPHRASE in .env or the environment, or run ./dev.sh unlock in a terminal" >&2
+          exit 1
+        fi
+        read -rsp "Passphrase: " pass; echo
+        if [[ -z "$pass" ]]; then
+          fail "unlock" 0
+          echo "the passphrase can't be empty" >&2
+          exit 1
+        fi
+      fi
       body=$(json passphrase "$pass"); unset pass
       run "unlock" http http POST /api/vault/unlock "$body"; unset body; shift ;;
     lock)  run "lock" http http POST /api/vault/lock; shift ;;
