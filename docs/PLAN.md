@@ -1,7 +1,7 @@
 # PersonalAI — Project Plan
 
 **Target:** v0.1.0 release around **Feb 7, 2027**, built over 6 weekends.
-**Last updated:** 2026-12-31 · **Overall progress:** ████░░░░░░ **43%** (M0–M2 done)
+**Last updated:** 2027-01-01 · **Overall progress:** █████░░░░░ **53%** (M0–M2 done, M3 at 71%)
 
 Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 
@@ -20,6 +20,17 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 | M6 | Web UI part 2 and release | Feb 6–7 | Review, History and Settings pages; evals; docs; CI; v0.1.0 | ⬜ Not started | ░░░░░░░░░░ 0% |
 
 **Progress rule:** milestone % = completed tasks ÷ total tasks. Overall % = M0–M6 weighted equally (7 milestones).
+
+## Pending — next up
+
+| Order | Item | Branch | Status |
+|---|---|---|---|
+| 1 | Live check of 3.3 on the real stack: supersede Lakeview → Hillcrest, history shows both, `/api/ask` answers Hillcrest | `m3-supersede` | ⬜ then push and PR |
+| 2 | **3.4 Review queue**: facts below 0.70 confidence stored as `pending_review`, out of recall until approved; `GET /api/review`, `POST /api/review/{id}/approve\|reject` | `m3-review` | ⬜ |
+| 3 | **3.5 Ingest**: `POST /api/ingest` + MCP `ingest` — extract → classify → NEW: store, DUPLICATE: skip, UPDATE/CONTRADICTION: supersede, low confidence: review queue; returns an added/merged/superseded/queued summary | `m3-ingest` | ⬜ |
+| 4 | M3 wrap-up: README/DESIGN for ingest, M3 marked done | with 3.5 | ⬜ |
+| 5 | Extraction and classification eval cases (see the note above §3) | M6 | ⬜ |
+| 6 | Before going public: rewrite the author of commits `128417c` and `8252698` to the GitHub no-reply address | `main` (force push) | ⬜ |
 
 ---
 
