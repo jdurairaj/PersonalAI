@@ -45,6 +45,35 @@ public interface MemoryRepository {
      */
     Optional<Replacement> insertSuperseding(NewMemoryRow row, UUID supersedesId);
 
+    /**
+     * Inserts {@code row} as {@code pending_review}, recording {@code supersedesId} as the memory it would
+     * replace once approved; that memory is left untouched. A {@code null} type or tags in {@code row} are
+     * taken from it.
+     *
+     * @return the pending memory, or empty (and nothing written) when {@code supersedesId} is not a
+     *         current memory of this user
+     */
+    Optional<Replacement> insertPendingReplacement(NewMemoryRow row, UUID supersedesId);
+
+    /** Memories waiting for review, oldest first. */
+    List<Pending> listPending(UUID userId, int limit);
+
+    /**
+     * Atomically makes a pending memory active. If it is a pending replacement, the memory it replaces is
+     * closed exactly as {@link #insertSuperseding} would; if that memory is no longer current, nothing
+     * changes and the result is {@link ApprovalResult#TARGET_NOT_CURRENT}.
+     */
+    ApprovalResult approve(UUID userId, UUID memoryId);
+
+    /** Marks a pending memory {@code rejected}; false when it isn't a pending memory of this user. */
+    boolean reject(UUID userId, UUID memoryId);
+
+    enum ApprovalResult { APPROVED, NOT_PENDING, TARGET_NOT_CURRENT }
+
+    /** @param supersedes the current memory this would replace once approved, or {@code null} */
+    record Pending(Candidate candidate, Candidate supersedes) {
+    }
+
     /** Every version linked to {@code memoryId} through {@code superseded_by}, oldest first; empty if unknown. */
     List<Version> history(UUID userId, UUID memoryId);
 
@@ -52,7 +81,7 @@ public interface MemoryRepository {
     }
 
     /** @param validTo {@code null} while current */
-    record Version(Candidate candidate, Instant validTo, UUID supersededBy) {
+    record Version(Candidate candidate, Instant validFrom, Instant validTo, UUID supersededBy) {
     }
 
     record NewMemoryRow(

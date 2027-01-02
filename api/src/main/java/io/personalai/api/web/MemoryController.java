@@ -43,7 +43,8 @@ public class MemoryController {
     @PostMapping("/memories")
     public ResponseEntity<MemoryResponse> remember(@Valid @RequestBody RememberRequest request) {
         MemoryType type = request.type() == null ? null : MemoryType.fromCode(request.type());
-        Memory saved = memories.remember(props.localUserId(), request.text(), type, request.tags());
+        float confidence = request.confidence() == null ? 1.0f : request.confidence();
+        Memory saved = memories.remember(props.localUserId(), request.text(), type, request.tags(), confidence);
         return ResponseEntity.created(URI.create("/api/memories/" + saved.id()))
                 .body(MemoryResponse.from(saved));
     }

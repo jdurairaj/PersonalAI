@@ -52,7 +52,8 @@ public record PersonalAiProperties(
             @PositiveOrZero @DefaultValue("1.0") double keywordWeight,
             @PositiveOrZero @DefaultValue("0.01") double recencyWeight,
             @Positive @DefaultValue("180") double recencyHalfLifeDays,
-            @DecimalMin("0.0") @DecimalMax("1.0") @DefaultValue("0.5") double classifyMinSimilarity) {
+            @DecimalMin("0.0") @DecimalMax("1.0") @DefaultValue("0.5") double classifyMinSimilarity,
+            @DecimalMin("0.0") @DecimalMax("1.0") @DefaultValue("0.70") double reviewThreshold) {
     }
 
     public enum SecurityMode { STANDARD, STRICT }

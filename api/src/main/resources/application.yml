@@ -72,6 +72,7 @@ personalai:
   memory:
     recall-top-k: 8
     classify-min-similarity: 0.5   # stored memories less similar than this aren't compared with new facts
+    review-threshold: ${PERSONALAI_REVIEW_THRESHOLD:0.70}   # less confident memories wait in /api/review
   security:
     mode: ${PERSONALAI_SECURITY_MODE:standard}
     idle-timeout: ${PERSONALAI_IDLE_TIMEOUT:30m}   # vault locks itself after this long unused

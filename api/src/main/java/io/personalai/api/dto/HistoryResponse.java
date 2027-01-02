@@ -22,6 +22,6 @@ public record HistoryResponse(List<Version> versions) {
     public static HistoryResponse from(List<MemoryVersion> versions) {
         return new HistoryResponse(versions.stream().map(v -> new Version(
                 v.memory().id(), v.memory().type().code(), v.memory().content(), v.memory().tags(),
-                v.memory().status().code(), v.memory().createdAt(), v.validTo(), v.supersededBy())).toList());
+                v.memory().status().code(), v.validFrom(), v.validTo(), v.supersededBy())).toList());
     }
 }

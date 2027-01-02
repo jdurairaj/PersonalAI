@@ -129,7 +129,7 @@ public class CoreConfiguration {
         PersonalAiProperties.Memory m = props.memory();
         HybridRanker ranker = new HybridRanker(m.vectorWeight(), m.keywordWeight(), m.recencyWeight(),
                 m.recencyHalfLifeDays());
-        return new MemoryService(repository, embedder, vault, ranker, clock);
+        return new MemoryService(repository, embedder, vault, ranker, clock, (float) m.reviewThreshold());
     }
 
     @Bean

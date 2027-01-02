@@ -1,7 +1,7 @@
 # PersonalAI — Project Plan
 
 **Target:** v0.1.0 release around **Feb 7, 2027**, built over 6 weekends.
-**Last updated:** 2027-01-02 · **Overall progress:** █████░░░░░ **53%** (M0–M2 done, M3 at 71%)
+**Last updated:** 2027-01-02 · **Overall progress:** █████░░░░░ **55%** (M0–M2 done, M3 at 86%)
 
 Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 
@@ -14,7 +14,7 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 | M0 | Design and setup | Dec 31, 2026 | Design doc, plan, name, repo folder | ✅ Done | ██████████ 100% |
 | M1 | Foundation | Jan 2–3, 2027 | Spring Boot skeleton, Docker Compose, schema, embeddings, `remember` and `recall` (REST) | ✅ Done | ██████████ 100% |
 | M2 | MCP and security | Jan 9–10 | Opt-in MCP server (off by default), Tink encryption, passphrase unlock, hybrid search | ✅ Done | ██████████ 100% |
-| M3 | Intelligence | Jan 16–17 | Fact extraction, dedupe, contradiction handling, review queue, `ingest`, local answers (`/api/ask`) | 🟡 In progress | ███████░░░ 71% |
+| M3 | Intelligence | Jan 16–17 | Fact extraction, dedupe, contradiction handling, review queue, `ingest`, local answers (`/api/ask`) | 🟡 In progress | ████████░░ 86% |
 | M4 | CLI and governance | Jan 23–24 | Picocli CLI, `forget`, `export`, audit log, agent-name alias | ⬜ Not started | ░░░░░░░░░░ 0% |
 | M5 | Web UI, part 1 | Jan 30–31 | React app: Chat and Memories pages | ⬜ Not started | ░░░░░░░░░░ 0% |
 | M6 | Web UI part 2 and release | Feb 6–7 | Review, History and Settings pages; evals; docs; CI; v0.1.0 | ⬜ Not started | ░░░░░░░░░░ 0% |
@@ -26,7 +26,7 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 | Order | Item | Branch | Status |
 |---|---|---|---|
 | 1 | Live check of 3.3 on the real stack: supersede Lakeview → Hillcrest, history shows both, `/api/ask` answers Hillcrest | `m3-supersede` | ✅ validated live; PR open |
-| 2 | **3.4 Review queue**: facts below 0.70 confidence stored as `pending_review`, out of recall until approved; `GET /api/review`, `POST /api/review/{id}/approve\|reject` | `m3-review` | ⬜ |
+| 2 | **3.4 Review queue**: facts below 0.70 confidence stored as `pending_review`, out of recall until approved; `GET /api/review`, `POST /api/review/{id}/approve\|reject` | `m3-review` | ✅ checked live |
 | 2b | `/api/ask`: when memories conflict, prefer the most recent one (dates are already in the prompt; add the rule to the system prompt + a test that the rule is present) | `m3-ask-recency` | ✅ rule + stored time in the user's zone; checked live |
 | 3 | **3.5 Ingest**: `POST /api/ingest` + MCP `ingest` — extract → classify → NEW: store, DUPLICATE: skip, UPDATE/CONTRADICTION: supersede, low confidence: review queue; returns an added/merged/superseded/queued summary | `m3-ingest` | ⬜ |
 | 4 | M3 wrap-up: README/DESIGN for ingest, M3 marked done | with 3.5 | ⬜ |
@@ -74,7 +74,7 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 | 3.1 | Extraction prompt and JSON schema; structured output parsing with retries | 10 sample chats produce valid facts | ✅ |
 | 3.2 | Similarity lookup and classification: NEW / DUPLICATE / UPDATE / CONTRADICTION | Classifier test suite passes ≥ 80% | ✅ |
 | 3.3 | Supersede logic (`valid_to`, `superseded_by`) and history query | "Moved to Hillcrest" supersedes the Lakeview address | ✅ |
-| 3.4 | Review queue (`pending_review` below 0.70 confidence) | Low-confidence facts aren't active until approved | ⬜ |
+| 3.4 | Review queue (`pending_review` below 0.70 confidence) | Low-confidence facts aren't active until approved | ✅ `GET /api/review`, approve, reject; low-confidence supersede waits for approval. Edit-then-approve and audit entries not yet |
 | 3.5 | MCP `ingest` tool plus `POST /api/ingest` | Pasted chat returns an added/merged/superseded summary | ⬜ |
 | 3.6 | Configurable extraction model (local or hosted; local by default) | Switching via env var works | ✅ |
 | 3.7 | `GET /api/ask?q=`: recall, then the local Ollama chat model writes an answer from those memories only, with citations | "Where does Sam go to school?" → "Sam goes to Maple Grove Middle School [memory id]"; nothing leaves the machine | ✅ |
@@ -138,6 +138,7 @@ Status key: ✅ Done · 🟡 In progress · ⬜ Not started · ⛔ Blocked
 
 | Date | Change |
 |---|---|
+| 2027-01-02 | 3.4 review queue on `m3-review`: `confidence` on `POST /api/memories`, below 0.70 → `pending_review` (out of recall, list, ask); low-confidence supersede waits and leaves the old memory current; `GET /api/review`, approve (`409` if the replaced memory changed meanwhile), reject. V4 adds `supersedes`. History now reports `valid_from` (was `created_at`, wrong for a replacement that waited for review). 95 tests; checked live |
 | 2027-01-02 | 2b: `/api/ask` prefers the most recently stored of conflicting memories; prompt dates now use `PERSONALAI_TIME_ZONE` and include the time (were UTC, date only). Live: leading question wrong 3/3 before, right 3/3 after; 84 tests |
 | 2027-01-02 | 3.3 validated live: Lakeview → Hillcrest supersede, history shows both, `/api/ask` answers Hillcrest. Found that `/api/ask` picked the older of two current conflicting facts; added 2b (prefer the newest) and eval case 5b. `dev.sh unlock` no longer sends an empty passphrase |
 | 2027-01-01 | 3.2 classify merged; packages renamed to `io.personalai`. 3.3 supersede: atomic replace, `POST /api/memories/{id}/supersede`, `GET /api/memories/{id}/history`; 82 tests |

@@ -1,10 +1,12 @@
 package io.personalai.core.service;
 
 import io.personalai.core.exception.MemoryNotFoundException;
+import io.personalai.core.exception.ReviewConflictException;
 import io.personalai.core.model.Memory;
 import io.personalai.core.model.MemoryStatus;
 import io.personalai.core.model.MemoryType;
 import io.personalai.core.model.MemoryVersion;
+import io.personalai.core.model.PendingMemory;
 import io.personalai.core.model.RecalledMemory;
 import io.personalai.core.port.ContentCipher;
 import io.personalai.core.port.Embedder;
@@ -20,7 +22,11 @@ import java.util.UUID;
 
 /**
  * Remember, recall and list. Recall is hybrid: vector similarity and full-text matches are fused
- * by {@link HybridRanker}. Extraction, dedupe and contradiction handling arrive in M3.
+ * by {@link HybridRanker}.
+ *
+ * <p>Memories with a confidence below the review threshold are stored as {@code pending_review}: they stay
+ * out of recall, list and answers until approved. A low-confidence replacement waits the same way, and the
+ * memory it would replace stays current until then.
  */
 public class MemoryService {
 
@@ -29,19 +35,27 @@ public class MemoryService {
     public static final int MAX_RECALL = 50;
     /** Candidates fetched from each search before fusion. */
     static final int CANDIDATES_PER_SEARCH = 30;
+    /** Memories less confident than this wait for review. */
+    public static final float DEFAULT_REVIEW_THRESHOLD = 0.70f;
 
     private final MemoryRepository repository;
     private final Embedder embedder;
     private final ContentCipher cipher;
     private final HybridRanker ranker;
     private final Clock clock;
+    private final float reviewThreshold;
 
     public MemoryService(MemoryRepository repository, Embedder embedder, ContentCipher cipher) {
-        this(repository, embedder, cipher, HybridRanker.defaults(), Clock.systemUTC());
+        this(repository, embedder, cipher, HybridRanker.defaults(), Clock.systemUTC(), DEFAULT_REVIEW_THRESHOLD);
     }
 
+    /** @param reviewThreshold 0 to 1; memories with a lower confidence wait for review (0 turns review off) */
     public MemoryService(MemoryRepository repository, Embedder embedder, ContentCipher cipher,
-                         HybridRanker ranker, Clock clock) {
+                         HybridRanker ranker, Clock clock, float reviewThreshold) {
+        if (Float.isNaN(reviewThreshold) || reviewThreshold < 0 || reviewThreshold > 1) {
+            throw new IllegalArgumentException("reviewThreshold must be between 0 and 1");
+        }
+        this.reviewThreshold = reviewThreshold;
         this.repository = Objects.requireNonNull(repository, "repository");
         this.embedder = Objects.requireNonNull(embedder, "embedder");
         this.cipher = Objects.requireNonNull(cipher, "cipher");
@@ -50,10 +64,21 @@ public class MemoryService {
     }
 
     public Memory remember(UUID userId, String text, MemoryType type, List<String> tags) {
+        return remember(userId, text, type, tags, 1.0f);
+    }
+
+    /**
+     * Stores a memory; below the review threshold it is stored as {@code pending_review}.
+     *
+     * @param confidence 0 to 1
+     */
+    public Memory remember(UUID userId, String text, MemoryType type, List<String> tags, float confidence) {
         Objects.requireNonNull(userId, "userId");
         String content = normalizeContent(text);
         MemoryType memoryType = type == null ? MemoryType.NOTE : type;
         List<String> cleanTags = normalizeTags(tags);
+        requireConfidence(confidence);
+        MemoryStatus status = statusFor(confidence);
 
         // Encrypt first: a locked vault fails fast, before calling the embedding model.
         byte[] encrypted = cipher.encrypt(userId, content);
@@ -62,10 +87,10 @@ public class MemoryService {
 
         MemoryRepository.Stored stored = repository.insert(new MemoryRepository.NewMemoryRow(
                 userId, memoryType, encrypted, cipher.version(), content, vector, cleanTags,
-                1.0f, MemoryStatus.ACTIVE));
+                confidence, status));
 
-        return new Memory(stored.id(), userId, memoryType, content, cleanTags, 1.0f,
-                MemoryStatus.ACTIVE, stored.createdAt());
+        return new Memory(stored.id(), userId, memoryType, content, cleanTags, confidence,
+                status, stored.createdAt());
     }
 
     public List<RecalledMemory> recall(UUID userId, String query, int k) {
@@ -105,7 +130,8 @@ public class MemoryService {
 
     /**
      * Replaces a current memory with a new version. The old one stays in the history but no longer
-     * appears in recall, list or answers.
+     * appears in recall, list or answers. Below the review threshold the new version is stored as
+     * {@code pending_review} instead, and the old one stays current until it is approved.
      *
      * @param type       {@code null} keeps the old memory's type
      * @param tags       {@code null} keeps the old memory's tags
@@ -118,19 +144,19 @@ public class MemoryService {
         Objects.requireNonNull(oldId, "oldId");
         String content = normalizeContent(text);
         List<String> cleanTags = tags == null ? null : normalizeTags(tags);
-        if (Float.isNaN(confidence) || confidence < 0 || confidence > 1) {
-            throw new IllegalArgumentException("confidence must be between 0 and 1");
-        }
+        requireConfidence(confidence);
+        MemoryStatus status = statusFor(confidence);
         byte[] encrypted = cipher.encrypt(userId, content);
         float[] vector = embedder.embed(content);
         requireDimensions(vector);
 
-        MemoryRepository.Replacement r = repository.insertSuperseding(new MemoryRepository.NewMemoryRow(
-                        userId, type, encrypted, cipher.version(), content, vector, cleanTags, confidence,
-                        MemoryStatus.ACTIVE), oldId)
+        var row = new MemoryRepository.NewMemoryRow(userId, type, encrypted, cipher.version(), content, vector,
+                cleanTags, confidence, status);
+        MemoryRepository.Replacement r = (status == MemoryStatus.ACTIVE
+                ? repository.insertSuperseding(row, oldId)
+                : repository.insertPendingReplacement(row, oldId))
                 .orElseThrow(() -> new MemoryNotFoundException(oldId, "current"));
-        return new Memory(r.id(), userId, r.type(), content, r.tags(), confidence, MemoryStatus.ACTIVE,
-                r.createdAt());
+        return new Memory(r.id(), userId, r.type(), content, r.tags(), confidence, status, r.createdAt());
     }
 
     /**
@@ -147,12 +173,74 @@ public class MemoryService {
             throw new MemoryNotFoundException(id, "such");
         }
         return versions.stream()
-                .map(v -> new MemoryVersion(toMemory(v.candidate()), v.validTo(), v.supersededBy()))
+                .map(v -> new MemoryVersion(toMemory(v.candidate()), v.validFrom(), v.validTo(), v.supersededBy()))
                 .toList();
+    }
+
+    /** Memories waiting for review, oldest first, each with the memory it would replace (if any). */
+    public List<PendingMemory> pendingReview(UUID userId, int limit) {
+        Objects.requireNonNull(userId, "userId");
+        cipher.checkAvailable(userId);
+        return repository.listPending(userId, Math.clamp(limit, 1, MAX_RECALL)).stream()
+                .map(p -> new PendingMemory(toMemory(p.candidate()),
+                        p.supersedes() == null ? null : toMemory(p.supersedes())))
+                .toList();
+    }
+
+    /**
+     * Makes a pending memory active; a pending replacement supersedes the memory it replaces.
+     *
+     * @throws MemoryNotFoundException  if {@code id} isn't a pending memory of this user
+     * @throws ReviewConflictException  if the memory it would replace is no longer current
+     */
+    public Memory approve(UUID userId, UUID id) {
+        Objects.requireNonNull(userId, "userId");
+        Objects.requireNonNull(id, "id");
+        cipher.checkAvailable(userId);
+        switch (repository.approve(userId, id)) {
+            case NOT_PENDING -> throw new MemoryNotFoundException(id, "pending");
+            case TARGET_NOT_CURRENT -> throw new ReviewConflictException(id);
+            case APPROVED -> { }
+        }
+        return version(userId, id);
+    }
+
+    /**
+     * Marks a pending memory rejected; it never enters recall, list or answers.
+     *
+     * @throws MemoryNotFoundException if {@code id} isn't a pending memory of this user
+     */
+    public Memory reject(UUID userId, UUID id) {
+        Objects.requireNonNull(userId, "userId");
+        Objects.requireNonNull(id, "id");
+        cipher.checkAvailable(userId);
+        if (!repository.reject(userId, id)) {
+            throw new MemoryNotFoundException(id, "pending");
+        }
+        return version(userId, id);
     }
 
     public long countActive(UUID userId) {
         return repository.countActive(userId);
+    }
+
+    /** The memory {@code id} as stored now, read through its history. */
+    private Memory version(UUID userId, UUID id) {
+        return repository.history(userId, id).stream()
+                .filter(v -> v.candidate().id().equals(id))
+                .findFirst()
+                .map(v -> toMemory(v.candidate()))
+                .orElseThrow(() -> new MemoryNotFoundException(id, "such"));
+    }
+
+    private MemoryStatus statusFor(float confidence) {
+        return confidence < reviewThreshold ? MemoryStatus.PENDING_REVIEW : MemoryStatus.ACTIVE;
+    }
+
+    private static void requireConfidence(float confidence) {
+        if (Float.isNaN(confidence) || confidence < 0 || confidence > 1) {
+            throw new IllegalArgumentException("confidence must be between 0 and 1");
+        }
     }
 
     private Memory toMemory(Candidate c) {

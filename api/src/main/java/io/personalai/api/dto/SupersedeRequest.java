@@ -13,7 +13,8 @@ import java.util.List;
  *
  * @param type       optional; keeps the old memory's type when omitted
  * @param tags       optional; keeps the old memory's tags when omitted
- * @param confidence optional, 0 to 1; default 1
+ * @param confidence optional, 0 to 1; default 1. Below the review threshold the new version waits in the review
+ *                   queue and the old one stays current until it is approved
  */
 public record SupersedeRequest(
         @NotBlank @Size(max = MemoryService.MAX_CONTENT_LENGTH) String text,

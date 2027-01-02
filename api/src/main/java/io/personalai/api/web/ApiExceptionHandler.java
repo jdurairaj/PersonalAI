@@ -4,6 +4,7 @@ import io.personalai.core.exception.InvalidModelOutputException;
 import io.personalai.core.exception.InvalidPassphraseException;
 import io.personalai.core.exception.MemoryNotFoundException;
 import io.personalai.core.exception.ModelUnavailableException;
+import io.personalai.core.exception.ReviewConflictException;
 import io.personalai.core.exception.VaultAlreadyInitializedException;
 import io.personalai.core.exception.VaultLockedException;
 import io.personalai.core.exception.VaultNotInitializedException;
@@ -32,6 +33,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MemoryNotFoundException.class)
     ProblemDetail notFound(MemoryNotFoundException e) {
         return problem(HttpStatus.NOT_FOUND, "Memory not found", e.getMessage());
+    }
+
+    @ExceptionHandler(ReviewConflictException.class)
+    ProblemDetail reviewConflict(ReviewConflictException e) {
+        return problem(HttpStatus.CONFLICT, "Review conflict", e.getMessage());
     }
 
     @ExceptionHandler(VaultLockedException.class)

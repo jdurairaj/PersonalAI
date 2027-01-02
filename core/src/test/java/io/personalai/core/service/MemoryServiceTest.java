@@ -144,6 +144,54 @@ class MemoryServiceTest {
     }
 
     @Test
+    void lowConfidenceMemoriesWaitForReview() {
+        Memory low = service.remember(USER, "Alex might work at Globex", MemoryType.FACT, List.of(), 0.69f);
+        Memory atThreshold = service.remember(USER, "Alex works at Acme", MemoryType.FACT, List.of(), 0.70f);
+
+        assertThat(low.status()).isEqualTo(MemoryStatus.PENDING_REVIEW);
+        assertThat(repository.rows.get(0).status()).isEqualTo(MemoryStatus.PENDING_REVIEW);
+        assertThat(repository.rows.get(0).confidence()).isEqualTo(0.69f);
+        assertThat(atThreshold.status()).isEqualTo(MemoryStatus.ACTIVE);
+        assertThatThrownBy(() -> service.remember(USER, "x", null, List.of(), -0.1f))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void lowConfidenceSupersedeIsAPendingReplacementAndLeavesTheOldOneCurrent() {
+        Memory old = service.remember(USER, "The user lives in Lakeview", MemoryType.FACT, List.of("home"));
+
+        Memory pending = service.supersede(USER, old.id(), "The user lives in Hillcrest", null, null, 0.5f);
+
+        assertThat(pending.status()).isEqualTo(MemoryStatus.PENDING_REVIEW);
+        assertThat(pending.tags()).containsExactly("home");
+        assertThat(repository.lastPendingFor).isEqualTo(old.id());
+        assertThat(repository.lastSuperseded).isNull();
+    }
+
+    @Test
+    void approveAndRejectMapRepositoryOutcomes() {
+        Memory m = service.remember(USER, "x", MemoryType.FACT, List.of(), 0.5f);
+
+        repository.approveResult = MemoryRepository.ApprovalResult.APPROVED;
+        assertThat(service.approve(USER, m.id()).id()).isEqualTo(m.id());
+        repository.approveResult = MemoryRepository.ApprovalResult.NOT_PENDING;
+        assertThatThrownBy(() -> service.approve(USER, m.id()))
+                .isInstanceOf(io.personalai.core.exception.MemoryNotFoundException.class);
+        repository.approveResult = MemoryRepository.ApprovalResult.TARGET_NOT_CURRENT;
+        assertThatThrownBy(() -> service.approve(USER, m.id()))
+                .isInstanceOf(io.personalai.core.exception.ReviewConflictException.class);
+        assertThatThrownBy(() -> service.reject(USER, UUID.randomUUID()))
+                .isInstanceOf(io.personalai.core.exception.MemoryNotFoundException.class);
+    }
+
+    @Test
+    void reviewThresholdMustBeAProbability() {
+        assertThatThrownBy(() -> new MemoryService(repository, new KeywordEmbedder(3), new PassThroughCipher(),
+                HybridRanker.defaults(), java.time.Clock.systemUTC(), 1.5f))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void historyOfUnknownIdIsNotFound() {
         assertThatThrownBy(() -> service.history(USER, UUID.randomUUID()))
                 .isInstanceOf(io.personalai.core.exception.MemoryNotFoundException.class);
@@ -255,10 +303,43 @@ class MemoryServiceTest {
             return java.util.Optional.of(new Replacement(s.id(), s.createdAt(), filled.type(), filled.tags()));
         }
 
+        UUID lastPendingFor;
+        ApprovalResult approveResult = ApprovalResult.APPROVED;
+
+        @Override
+        public java.util.Optional<Replacement> insertPendingReplacement(NewMemoryRow row, UUID supersedesId) {
+            int old = ids.indexOf(supersedesId);
+            if (old < 0) {
+                return java.util.Optional.empty();
+            }
+            NewMemoryRow filled = new NewMemoryRow(row.userId(),
+                    row.type() == null ? rows.get(old).type() : row.type(), row.contentEncrypted(), row.encVersion(),
+                    row.searchText(), row.embedding(), row.tags() == null ? rows.get(old).tags() : row.tags(),
+                    row.confidence(), row.status());
+            Stored s = insert(filled);
+            lastPendingFor = supersedesId;
+            return java.util.Optional.of(new Replacement(s.id(), s.createdAt(), filled.type(), filled.tags()));
+        }
+
+        @Override
+        public List<Pending> listPending(UUID userId, int limit) {
+            return List.of();
+        }
+
+        @Override
+        public ApprovalResult approve(UUID userId, UUID memoryId) {
+            return approveResult;
+        }
+
+        @Override
+        public boolean reject(UUID userId, UUID memoryId) {
+            return ids.contains(memoryId);
+        }
+
         @Override
         public List<Version> history(UUID userId, UUID memoryId) {
             int i = ids.indexOf(memoryId);
-            return i < 0 ? List.of() : List.of(new Version(candidate(i, 0), null, null));
+            return i < 0 ? List.of() : List.of(new Version(candidate(i, 0), created.get(i), null, null));
         }
 
         private Candidate candidate(int i, double similarity) {

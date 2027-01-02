@@ -263,7 +263,8 @@ erDiagram
 - `type`: `fact` · `preference` · `event` · `note`
 - Superseding is one SQL statement: lock the old row only if it is still current, insert the new row, set the old row's `status = superseded`, `valid_to = now()`, `superseded_by = new id`. History follows `superseded_by` in both directions (index `memories_superseded_by_idx`, V3).
 - `enc_version`: `0` plaintext (rows written before M2), `1` Tink AES-256-GCM. Setup and unlock re-encrypt any `0` rows in batches of 200. The ciphertext is bound to the owner's `user_id` as associated data.
-- `status`: `active` · `pending_review` · `superseded` · `rejected`
+- `status`: `active` · `pending_review` · `superseded` · `rejected`. Only `active` rows are recalled, listed or given to the model.
+- Review queue (V4): a memory with `confidence` below `personalai.memory.review-threshold` (0.70) is inserted as `pending_review`. A low-confidence supersede inserts a pending row with `supersedes = old id` and leaves the old row current. Approval is one SQL statement: lock the pending row and the row it replaces (only if still current), set the pending row `active` with `valid_from = now()`, and close the old row as a supersede would; if the old row is no longer current nothing changes (`409`). Reject sets `rejected`.
 - `valid_from` / `valid_to`: temporal validity. Current facts have `valid_to IS NULL`.
 - `search_tsv`: full-text index. In standard mode it's built from plaintext at write time. Document the privacy trade-off, and let users disable it in strict mode.
 - `embedding`: stored in plaintext in standard mode so search works. Treat it as sensitive, because text can be partly rebuilt from embeddings.
@@ -289,7 +290,7 @@ personalai:
   memory:
     recall-top-k: 8
     # dedupe-threshold: 0.92                 (M3)
-    # review-confidence-threshold: 0.70      (M3)
+    review-threshold: ${PERSONALAI_REVIEW_THRESHOLD:0.70}   # less confident memories wait for review
   security:
     mode: ${PERSONALAI_SECURITY_MODE:standard}   # standard | strict (no plaintext FTS)
 
@@ -496,6 +497,8 @@ sequenceDiagram
     A-->>U: updated queue
 ```
 
+Implemented in M3 (3.4): `GET /api/review` (each pending memory with the memory it would replace), approve and reject. Not yet: edit then approve, and the `audit_log` entry (M4 governance).
+
 ### 7.5 Forget and export
 
 ```mermaid
@@ -557,7 +560,7 @@ The MCP server is **disabled by default** (`personalai.mcp.enabled=false`). When
 ### 8.2 REST (v1)
 `GET /api/agent` · `POST /api/memories` · `POST /api/ingest` · `GET /api/recall?q=` · `GET /api/memories` · `PATCH /api/memories/{id}` · `DELETE /api/memories/{id}` · `GET /api/review` · `POST /api/review/{id}/approve|reject` · `GET /api/export` · `POST /api/ask` · `GET /api/vault` · `POST /api/vault/setup|unlock|lock`
 
-Implemented so far: `agent`, `memories` (POST, GET), `memories/{id}/supersede`, `memories/{id}/history`, `recall`, `ask`, `extract`, `classify`, `vault/*`. Vault errors map to `423` locked, `409` not set up / already set up, `401` wrong passphrase.
+Implemented so far: `agent`, `memories` (POST, GET), `memories/{id}/supersede`, `memories/{id}/history`, `review` (GET, approve, reject), `recall`, `ask`, `extract`, `classify`, `vault/*`. Vault errors map to `423` locked, `409` not set up / already set up, `401` wrong passphrase; approving a replacement of a memory that is no longer current is `409`.
 
 ### 8.3 CLI (v1)
 ```

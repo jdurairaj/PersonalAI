@@ -155,11 +155,14 @@ Any MCP client that supports streamable HTTP can connect to `http://localhost:80
 
 | Method | Path | Body / params | Returns |
 |---|---|---|---|
-| `POST` | `/api/memories` | `{"text", "type"?: fact\|preference\|event\|note, "tags"?: []}` | `201` + the stored memory |
+| `POST` | `/api/memories` | `{"text", "type"?: fact\|preference\|event\|note, "tags"?: [], "confidence"?: 0–1}` | `201` + the stored memory. Below the review threshold (0.70) it is stored as `pending_review` and stays out of recall, list and answers until approved |
 | `GET` | `/api/recall` | `q` (required), `k` (1–50, default 8) | Best matches first. `score` is hybrid relevance from 0 to 1 (vector + keyword + recency) and sets the order; `similarity` is raw cosine similarity |
 | `GET` | `/api/memories` | `type`?, `tag`?, `limit` (1–50, default 20) | Newest memories first |
-| `POST` | `/api/memories/{id}/supersede` | `{"text", "type"?, "tags"?, "confidence"?}` | `201` + the new version. The old one drops out of recall, list and answers but stays in its history; type and tags carry over unless given. `404` if the memory isn't current |
+| `POST` | `/api/memories/{id}/supersede` | `{"text", "type"?, "tags"?, "confidence"?}` | `201` + the new version. The old one drops out of recall, list and answers but stays in its history; type and tags carry over unless given. Below the review threshold the new version waits as `pending_review` and the old one stays current until it is approved. `404` if the memory isn't current |
 | `GET` | `/api/memories/{id}/history` | — | Every version, oldest first, with `validFrom`, `validTo` and `supersededBy`. Any version's id works |
+| `GET` | `/api/review` | `limit` (1–50, default 20) | Memories waiting for review, oldest first: `{"pending": [{"memory", "supersedes"?}]}`. `supersedes` is the current memory a pending replacement would replace |
+| `POST` | `/api/review/{id}/approve` | — | `200` + the now active memory; a pending replacement supersedes the memory it replaces. `404` if it isn't pending, `409` if the memory it would replace is no longer current |
+| `POST` | `/api/review/{id}/reject` | — | `200` + the memory, now `rejected`; it never enters recall. `404` if it isn't pending |
 | `GET` | `/api/ask` | `q` (required), `k` (1–20, default 5) | An answer written by the local chat model from your memories only, citing them as `[1]`, plus the cited `sources`. When memories conflict, the most recently stored one wins. "I don't know that yet." when nothing matches |
 | `POST` | `/api/extract` | `{"text"}` (up to 20,000 chars), e.g. a pasted chat | Durable facts found by the local model: `[{"text", "type", "confidence"}]`. **Preview only, nothing is stored** |
 | `POST` | `/api/classify` | `{"text"}` | Each extracted fact with a verdict against your stored memories: `NEW`, `DUPLICATE`, `UPDATE` or `CONTRADICTION`, plus the `related` memory and a `reason`. Needs the vault unlocked. **Preview only, nothing is stored** |
@@ -183,6 +186,7 @@ Errors use RFC 9457 problem JSON: `400` invalid input, `401` wrong passphrase, `
 | `PERSONALAI_DB_USER` / `_PASSWORD` | `personalai` | Database credentials |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Model provider |
 | `PERSONALAI_EMBEDDING_MODEL` | `nomic-embed-text` | Embedding model |
+| `PERSONALAI_REVIEW_THRESHOLD` | `0.70` | Memories with a lower confidence wait in `/api/review` (`0` turns review off) |
 | `PERSONALAI_CHAT_MODEL` | `qwen3:8b` | Local chat model for `/api/ask` (any Ollama chat model; `qwen3:4b` is lighter) |
 | `PERSONALAI_CHAT_PROVIDER` | `ollama` | `none` turns answers off (`/api/ask` returns `503`) |
 | `PERSONALAI_TIME_ZONE` | `UTC` | Your time zone (e.g. `America/Los_Angeles`). Extraction turns "last month" into a real date, so this decides what "today" is |
